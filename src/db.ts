@@ -1,92 +1,109 @@
 import { MongoClient, type Collection } from "mongodb";
 
-import { LEADERBOARD_STATS } from "./constants.js";
-
-// Bloxity Legion hosting injects MONGODB_URI per game+channel -- an isolated database with
-// scoped credentials. A local `npm start` normally has no Mongo reachable, so a missing or
-// unreachable URI must degrade to "no persistence" rather than crash the room.
-
-// The persisted client state (what `saveProgress` carries, see sanitize.ts). The client keeps
-// nothing in the browser: this document is the player's only save.
-export interface PlayerDoc {
-  _id: string; // Bloxity user id -- see WorldRoom.ts (guests are never saved)
-  username?: string; // display name as of the last save
-  trophies?: number; // Wins (the HUD's trophy counter, the shop currency)
-  gems?: number;
-  energy?: number; // lightning (rebirth.js), the race speed
-  rebirths?: number;
-  autoRebirth?: boolean;
-  bestDistance?: number; // personal best race, studs (only ever goes up)
-  playtime?: number; // s with the game visible
-  boats?: string[]; // owned boat ids (client BOATS.list)
-  boat?: string; // the equipped boat (an owned one)
-  engines?: string[]; // owned engine ids (client engine.js ENGINES)
-  engine?: string; // the equipped engine, "" = none
-  partners?: string[]; // owned partner ids (client PARTNER.partners)
-  partner?: string; // the equipped partner, "" = none
-  trails?: string[]; // owned trail ids (client TRAILS.list)
-  trail?: string; // the equipped trail, "" = none
-  pets?: SavedPet[]; // owned pets (client pets.js), at most PETS_MAX
-  petSlots?: number; // pets equipped at once
-  petStorage?: number; // pets owned at most
-  eggsSeen?: string[]; // pet kinds ever hatched (client eggs.js: the NEW! tag)
-  world?: string; // the world the player was in (client worlds.js WORLDS), "" = the start world
-  worldsUnlocked?: string[]; // worlds whose portal requirement was met once (they stay open)
-  giftTime?: number; // Online Gifts clock, s online this round
-  giftsClaimed?: number[]; // GIFTS.list indexes claimed this round
-  potions?: Record<string, number>; // potion id -> count (gifts.js)
-  lastSeen?: number; // epoch ms of the last activity
-  // Spin wheel (spin.ts): written only by the server's `spin` handler, never by saveProgress.
-  spins?: number; // spins ready to use
-  spinAt?: number; // epoch ms the next free spin arrives
-  // Daily Reward (daily.ts): written by the server only, never by saveProgress.
-  dailyDay?: number; // days unlocked this cycle
-  dailyLast?: number; // UTC day index of the last unlock
-  dailyClaimed?: number[]; // claimed day indexes this cycle
-  version: number;
-  updatedAt: Date;
+// The players' saves. The server is the only writer. Rules:
+//  - A save belongs to one session at a time: load() takes it over with a fresh key, and every write asks for
+//    that key, so an old connection (another tab, another pod) can never overwrite newer progress.
+//  - One save = one updateOne of the whole profile, so a purchase and its price can not come apart.
+//  - A load that fails throws: the player is not let in with an empty nest that would then be saved.
+export interface SaveDoc {
+  _id: string; // Bloxity account id
+  profile: Record<string, any>;
+  name?: string;
+  session?: string; // who may write
+  usedBy?: string; // a guest save whose progress moved to this account
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
-// One owned pet: its kind (client PETS.kinds key) and craft tier (index into PETS.tiers).
-export interface SavedPet {
-  kind: string;
-  tier: number;
-  equipped: boolean;
-  locked: boolean;
-}
-
-let client: MongoClient | null = null;
-let players: Collection<PlayerDoc> | null = null;
+let players: Collection<SaveDoc> | null = null;
+let configured = false;
 
 export async function connectDb(): Promise<void> {
   const uri = process.env.MONGODB_URI;
   if (!uri) {
-    console.warn("[db] MONGODB_URI not set -- player progress will not persist");
+    console.warn("[db] MONGODB_URI not set: progress is kept in memory until this process ends");
     return;
   }
-  try {
-    client = new MongoClient(uri);
-    await client.connect();
-    // No dbName passed to .db() -- the injected URI already points at this game+channel's database.
-    players = client.db().collection<PlayerDoc>("players");
-    console.log("[db] connected to MongoDB");
-    // The leaderboards sort and count by these (leaderboard.ts).
-    for (const stat of LEADERBOARD_STATS) {
-      players.createIndex({ [stat]: -1 }).catch((err) => console.warn(`[db] index on ${stat} failed`, err));
+  configured = true;
+  const attempt = async (): Promise<void> => {
+    try {
+      const client = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
+      await client.connect();
+      players = client.db().collection<SaveDoc>("players");
+      console.log("[db] connected to MongoDB");
+    } catch (err) {
+      console.warn("[db] connect failed, trying again in 10 s:", String(err));
+      setTimeout(() => void attempt(), 10_000).unref();
     }
-  } catch (err) {
-    console.warn("[db] connect failed -- player progress will not persist:", err);
-    client = null;
-    players = null;
+  };
+  // Health checks must pass at once, so the server does not wait for the database.
+  void attempt();
+}
+
+// Without a database (local play, tests): the same behaviour in memory.
+const memory = new Map<string, SaveDoc>();
+const memoryStore = {
+  async findOneAndUpdate(filter: any, update: any) {
+    const d = memory.get(filter._id);
+    if (!d || (filter.usedBy && d.usedBy)) return null;
+    Object.assign(d, structuredClone(update.$set));
+    return structuredClone(d);
+  },
+  async updateOne(filter: any, update: any, options?: any) {
+    const d = memory.get(filter._id);
+    if (d && filter.session !== undefined && d.session !== filter.session) {
+      if (options?.upsert) throw Object.assign(new Error("duplicate key"), { code: 11000 });
+      return { matchedCount: 0, upsertedCount: 0 };
+    }
+    if (!d && !options?.upsert) return { matchedCount: 0, upsertedCount: 0 };
+    const next: any = d ?? { _id: filter._id, session: filter.session, ...(update.$setOnInsert ?? {}) };
+    Object.assign(next, structuredClone(update.$set ?? {}));
+    for (const k of Object.keys(update.$unset ?? {})) delete next[k];
+    memory.set(filter._id, next);
+    return { matchedCount: d ? 1 : 0, upsertedCount: d ? 0 : 1 };
+  },
+};
+type Store = Pick<typeof memoryStore, "findOneAndUpdate" | "updateOne">;
+let override: Store | null = null;
+export const __setStoreForTest = (s: Store | null) => (override = s);
+export const __memory = memory;
+export const __memoryStore = memoryStore;
+
+function store(): Store {
+  if (override) return override;
+  if (players) return players as unknown as Store;
+  if (configured) throw new Error("database not reachable");
+  return memoryStore;
+}
+
+// The account's profile (null = never played), now writable only with `session`.
+export async function loadSave(id: string, session: string): Promise<Record<string, any> | null> {
+  const doc = await store().findOneAndUpdate({ _id: id }, { $set: { session } });
+  return doc && !doc.usedBy ? doc.profile ?? null : null;
+}
+
+// "saved", or "lost" when another session has taken the save over. Throws when the database fails.
+export async function writeSave(id: string, session: string, profile: object, name: string): Promise<"saved" | "lost"> {
+  const now = new Date();
+  try {
+    const r = await store().updateOne({ _id: id, session }, { $set: { profile, name, updatedAt: now }, $setOnInsert: { createdAt: now } }, { upsert: true });
+    return r.matchedCount || r.upsertedCount ? "saved" : "lost";
+  } catch (err: any) {
+    if (err?.code === 11000) return "lost"; // the document exists with another session
+    throw err;
   }
 }
 
-// Null whenever Mongo is unset/unreachable -- every caller must treat that as "skip persistence".
-export function getPlayers(): Collection<PlayerDoc> | null {
-  return players;
+// Guest progress follows a player who signs in: the first unused guest save is marked as used by the account
+// (atomically, so it can never be copied twice) and returned.
+export async function claimGuest(guests: string[], account: string): Promise<{ id: string; profile: Record<string, any> } | null> {
+  for (const id of guests) {
+    if (id === account) continue;
+    const doc = await store().findOneAndUpdate({ _id: id, usedBy: { $exists: false } }, { $set: { usedBy: account } });
+    if (doc?.profile) return { id, profile: doc.profile };
+  }
+  return null;
 }
-
-// Test-only seam: exercise the save/load logic against an in-memory fake collection.
-export function __setPlayersForTest(fake: Collection<PlayerDoc> | null): void {
-  players = fake;
+export async function unclaimGuest(id: string): Promise<void> {
+  await store().updateOne({ _id: id }, { $unset: { usedBy: "" } });
 }

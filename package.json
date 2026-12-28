@@ -2,7 +2,7 @@
   "private": true,
   "name": "be-an-ant-server",
   "version": "0.1.0",
-  "description": "Colyseus server for Be an Ant: progress saving and the room roster",
+  "description": "Colyseus server for Be an Ant: the garden simulation, saves and Bloxity reports",
   "type": "module",
   "main": "build/index.js",
   "engines": {
@@ -12,7 +12,8 @@
     "start": "tsx watch src/index.ts",
     "build": "npm run clean && tsc -p tsconfig.build.json",
     "clean": "rimraf build",
-    "test": "mocha -r tsx test/**.test.ts --exit --timeout 15000"
+    "test": "mocha -r tsx test/**.test.ts --exit --timeout 15000",
+    "bots": "tsx scripts/bots.ts"
   },
   "license": "UNLICENSED",
   "devDependencies": {
