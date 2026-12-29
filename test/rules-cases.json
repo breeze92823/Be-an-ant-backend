@@ -6,40 +6,61 @@
    "args": [
     1
    ],
-   "out": 120
+   "out": 210
   },
   {
    "fn": "xpNeed",
    "args": [
     2
    ],
-   "out": 192
+   "out": 357
   },
   {
    "fn": "xpNeed",
    "args": [
     5
    ],
-   "out": 786
+   "out": 1754
   },
   {
    "fn": "xpNeed",
    "args": [
     10
    ],
-   "out": 8246
+   "out": 24903
   },
   {
    "fn": "xpNeed",
    "args": [
-    24
+    12
    ],
-   "out": 5942112
+   "out": 71971
+  },
+  {
+   "fn": "xpNeed",
+   "args": [
+    13
+   ],
+   "out": 87085
   },
   {
    "fn": "xpNeed",
    "args": [
     25
+   ],
+   "out": 857763
+  },
+  {
+   "fn": "xpNeed",
+   "args": [
+    49
+   ],
+   "out": 83217781
+  },
+  {
+   "fn": "xpNeed",
+   "args": [
+    50
    ],
    "out": null
   },
@@ -65,6 +86,13 @@
    "out": 100
   },
   {
+   "fn": "antLimit",
+   "args": [
+    50
+   ],
+   "out": 100
+  },
+  {
    "fn": "antCost",
    "args": [
     0
@@ -83,75 +111,164 @@
    "args": [
     2
    ],
-   "out": 17
+   "out": 18
   },
   {
    "fn": "antCost",
    "args": [
     3
    ],
-   "out": 19
+   "out": 20
   },
   {
    "fn": "antCost",
    "args": [
     10
    ],
-   "out": 42
+   "out": 61
   },
   {
    "fn": "antCost",
    "args": [
     50
    ],
-   "out": 3871
+   "out": 30255
   },
   {
    "fn": "antCost",
    "args": [
     99
    ],
-   "out": 998752
+   "out": 61022480
   },
   {
-   "fn": "antsFor",
+   "fn": "pickCrew",
    "args": [
     4,
-    5
-   ],
-   "out": 1
-  },
-  {
-   "fn": "antsFor",
-   "args": [
     5,
-    5
+    {
+     "self": 1,
+     "plain": 3,
+     "sp": []
+    }
    ],
-   "out": 1
+   "out": {
+    "plain": 0,
+    "sp": [],
+    "force": 5
+   }
   },
   {
-   "fn": "antsFor",
+   "fn": "pickCrew",
    "args": [
-    5.1,
-    5
+    16,
+    5,
+    {
+     "self": 0,
+     "plain": 3,
+     "sp": []
+    }
    ],
-   "out": 2
+   "out": null
   },
   {
-   "fn": "antsFor",
+   "fn": "pickCrew",
    "args": [
-    600,
-    10
+    30,
+    5,
+    {
+     "self": 0,
+     "plain": 3,
+     "sp": [
+      {
+       "u": 0,
+       "lift": 6.25
+      }
+     ]
+    }
    ],
-   "out": 60
+   "out": {
+    "plain": 0,
+    "sp": [
+     0
+    ],
+    "force": 31.25
+   }
   },
   {
-   "fn": "antsFor",
+   "fn": "pickCrew",
    "args": [
-    32,
-    7
+    40,
+    5,
+    {
+     "self": 0,
+     "plain": 1,
+     "sp": [
+      {
+       "u": 0,
+       "lift": 2.1
+      },
+      {
+       "u": 1,
+       "lift": 6.25
+      }
+     ]
+    }
    ],
-   "out": 5
+   "out": {
+    "plain": 0,
+    "sp": [
+     1,
+     0
+    ],
+    "force": 41.75
+   }
+  },
+  {
+   "fn": "pickCrew",
+   "args": [
+    90,
+    5,
+    {
+     "self": 1,
+     "plain": 2,
+     "sp": [
+      {
+       "u": 0,
+       "lift": 2.1
+      },
+      {
+       "u": 1,
+       "lift": 6.25
+      }
+     ]
+    }
+   ],
+   "out": null
+  },
+  {
+   "fn": "pickCrew",
+   "args": [
+    8,
+    5,
+    {
+     "self": 1,
+     "plain": 0,
+     "sp": [
+      {
+       "u": 0,
+       "lift": 2.1
+      }
+     ]
+    }
+   ],
+   "out": {
+    "plain": 0,
+    "sp": [
+     0
+    ],
+    "force": 15.5
+   }
   },
   {
    "fn": "foodValue",
@@ -184,7 +301,7 @@
     "cheese",
     600
    ],
-   "out": 24000
+   "out": 6000
   },
   {
    "fn": "foodValue",
@@ -193,28 +310,35 @@
     311,
     true
    ],
-   "out": 10885
+   "out": 9330
   },
   {
    "fn": "unit",
    "args": [
     1
    ],
-   "out": 10
+   "out": 11
   },
   {
    "fn": "unit",
    "args": [
     5
    ],
-   "out": 39
+   "out": 88
   },
   {
    "fn": "unit",
    "args": [
     25
    ],
-   "out": 475369
+   "out": 42888
+  },
+  {
+   "fn": "unit",
+   "args": [
+    50
+   ],
+   "out": 5034676
   },
   {
    "fn": "rateFor",
@@ -228,21 +352,21 @@
    "args": [
     60
    ],
-   "out": 3.2210526315789476
+   "out": 3.110526315789474
   },
   {
    "fn": "rateFor",
    "args": [
     400
    ],
-   "out": 20.813953488372093
+   "out": 7.674418604651163
   },
   {
    "fn": "rateFor",
    "args": [
     900
    ],
-   "out": 40
+   "out": 10
   },
   {
    "fn": "treatKg",
@@ -279,7 +403,7 @@
     420,
     3
    ],
-   "out": 2662
+   "out": 2552
   },
   {
    "fn": "treatValue",
@@ -287,7 +411,7 @@
     2100,
     6
    ],
-   "out": 41390
+   "out": 21244
   },
   {
    "fn": "treatWeight",
@@ -320,11 +444,11 @@
     [
      {
       "id": "a",
-      "ants": 1
+      "kg": 5
      },
      {
       "id": "b",
-      "ants": 5
+      "kg": 25
      }
     ]
    ],
@@ -475,7 +599,7 @@
      []
     ],
     "save": {
-     "v": 1,
+     "v": 2,
      "cookies": 6,
      "level": 1,
      "xp": 26,
@@ -503,6 +627,15 @@
       "i": 1,
       "n": 0
      },
+     "side": {
+      "i": 0,
+      "n": 4.6,
+      "t": {
+       "type": "kg",
+       "n": 40,
+       "pay": 3
+      }
+     },
      "stats": {
       "earned": 36,
       "delivered": 2,
@@ -510,7 +643,14 @@
       "heaviest": 7.6,
       "treats": 0,
       "golden": 0,
-      "hatched": 2
+      "hatched": 2,
+      "eggs": 0,
+      "fused": 0,
+      "foes": 0,
+      "crafted": 0,
+      "picked": 0,
+      "away": 0,
+      "tasks": 0
      },
      "daily": {
       "day": 0,
@@ -524,7 +664,36 @@
      "secrets": [],
      "boost": 0,
      "video": {},
-     "guide": 0
+     "guide": 0,
+     "zone": "garden",
+     "zones": [
+      "garden"
+     ],
+     "gates": [],
+     "burrows": [],
+     "foes": {},
+     "sp": [],
+     "team": [],
+     "nu": 1,
+     "seen_ants": [],
+     "pity": {},
+     "items": {},
+     "drinks": {},
+     "fx": {},
+     "brews": [],
+     "slots": 1,
+     "starter": 0,
+     "seen": 1800000000000,
+     "away": null,
+     "tasks": {
+      "day": -1,
+      "list": [],
+      "week": -1,
+      "line": [],
+      "got": 0
+     },
+     "pages": [],
+     "feast": 0
     }
    }
   },
@@ -548,16 +717,16 @@
     "answers": [
      {
       "cookies": 330,
-      "levels": 2,
+      "levels": 1,
       "discovered": true
      },
      []
     ],
     "save": {
-     "v": 1,
+     "v": 2,
      "cookies": 330,
-     "level": 3,
-     "xp": 18,
+     "level": 2,
+     "xp": 120,
      "ants": 0,
      "up": {
       "strength": 0,
@@ -582,6 +751,15 @@
       "i": 0,
       "n": 0
      },
+     "side": {
+      "i": 0,
+      "n": 0,
+      "t": {
+       "type": "kg",
+       "n": 40,
+       "pay": 5
+      }
+     },
      "stats": {
       "earned": 330,
       "delivered": 1,
@@ -589,7 +767,14 @@
       "heaviest": 50,
       "treats": 0,
       "golden": 1,
-      "hatched": 0
+      "hatched": 0,
+      "eggs": 0,
+      "fused": 0,
+      "foes": 0,
+      "crafted": 0,
+      "picked": 0,
+      "away": 0,
+      "tasks": 0
      },
      "daily": {
       "day": 0,
@@ -603,7 +788,36 @@
      "secrets": [],
      "boost": 0,
      "video": {},
-     "guide": 0
+     "guide": 0,
+     "zone": "garden",
+     "zones": [
+      "garden"
+     ],
+     "gates": [],
+     "burrows": [],
+     "foes": {},
+     "sp": [],
+     "team": [],
+     "nu": 1,
+     "seen_ants": [],
+     "pity": {},
+     "items": {},
+     "drinks": {},
+     "fx": {},
+     "brews": [],
+     "slots": 1,
+     "starter": 0,
+     "seen": 1800000000000,
+     "away": null,
+     "tasks": {
+      "day": -1,
+      "list": [],
+      "week": -1,
+      "line": [],
+      "got": 0
+     },
+     "pages": [],
+     "feast": 0
     }
    }
   },
@@ -678,7 +892,7 @@
     "answers": [
      {
       "ok": true,
-      "cost": 2000,
+      "cost": 2500,
       "id": "strength",
       "level": 1
      },
@@ -695,10 +909,9 @@
       "why": "unknown"
      },
      {
-      "ok": true,
-      "cost": 4000,
-      "id": "loads",
-      "level": 1
+      "ok": false,
+      "why": "cookies",
+      "need": 1500
      },
      {
       "ok": true,
@@ -717,7 +930,7 @@
      {
       "ok": false,
       "why": "cookies",
-      "need": 599250
+      "need": 595750
      },
      {
       "ok": false,
@@ -734,15 +947,15 @@
      }
     ],
     "save": {
-     "v": 1,
-     "cookies": 750,
+     "v": 2,
+     "cookies": 4250,
      "level": 1,
      "xp": 0,
      "ants": 0,
      "up": {
       "strength": 1,
       "speed": 0,
-      "loads": 1
+      "loads": 0
      },
      "own": [
       "body:ember"
@@ -758,6 +971,10 @@
       "i": 0,
       "n": 0
      },
+     "side": {
+      "i": 0,
+      "n": 0
+     },
      "stats": {
       "earned": 0,
       "delivered": 0,
@@ -765,7 +982,14 @@
       "heaviest": 0,
       "treats": 0,
       "golden": 0,
-      "hatched": 0
+      "hatched": 0,
+      "eggs": 0,
+      "fused": 0,
+      "foes": 0,
+      "crafted": 0,
+      "picked": 0,
+      "away": 0,
+      "tasks": 0
      },
      "daily": {
       "day": 0,
@@ -779,7 +1003,36 @@
      "secrets": [],
      "boost": 0,
      "video": {},
-     "guide": 0
+     "guide": 0,
+     "zone": "garden",
+     "zones": [
+      "garden"
+     ],
+     "gates": [],
+     "burrows": [],
+     "foes": {},
+     "sp": [],
+     "team": [],
+     "nu": 1,
+     "seen_ants": [],
+     "pity": {},
+     "items": {},
+     "drinks": {},
+     "fx": {},
+     "brews": [],
+     "slots": 1,
+     "starter": 0,
+     "seen": 1800000000000,
+     "away": null,
+     "tasks": {
+      "day": -1,
+      "list": [],
+      "week": -1,
+      "line": [],
+      "got": 0
+     },
+     "pages": [],
+     "feast": 0
     }
    }
   },
@@ -817,7 +1070,7 @@
      {
       "ok": true,
       "day": 0,
-      "cookies": 30,
+      "cookies": 33,
       "item": null,
       "spins": 0
      },
@@ -833,7 +1086,7 @@
      {
       "ok": true,
       "day": 1,
-      "cookies": 40,
+      "cookies": 44,
       "item": null,
       "spins": 0
      },
@@ -843,8 +1096,8 @@
      }
     ],
     "save": {
-     "v": 1,
-     "cookies": 70,
+     "v": 2,
+     "cookies": 77,
      "level": 1,
      "xp": 0,
      "ants": 0,
@@ -865,14 +1118,25 @@
       "i": 0,
       "n": 0
      },
+     "side": {
+      "i": 0,
+      "n": 0
+     },
      "stats": {
-      "earned": 70,
+      "earned": 77,
       "delivered": 0,
       "kg": 0,
       "heaviest": 0,
       "treats": 0,
       "golden": 0,
-      "hatched": 0
+      "hatched": 0,
+      "eggs": 0,
+      "fused": 0,
+      "foes": 0,
+      "crafted": 0,
+      "picked": 0,
+      "away": 0,
+      "tasks": 0
      },
      "daily": {
       "day": 2,
@@ -889,7 +1153,36 @@
      "secrets": [],
      "boost": 0,
      "video": {},
-     "guide": 0
+     "guide": 0,
+     "zone": "garden",
+     "zones": [
+      "garden"
+     ],
+     "gates": [],
+     "burrows": [],
+     "foes": {},
+     "sp": [],
+     "team": [],
+     "nu": 1,
+     "seen_ants": [],
+     "pity": {},
+     "items": {},
+     "drinks": {},
+     "fx": {},
+     "brews": [],
+     "slots": 1,
+     "starter": 0,
+     "seen": 1800000000000,
+     "away": null,
+     "tasks": {
+      "day": -1,
+      "list": [],
+      "week": -1,
+      "line": [],
+      "got": 0
+     },
+     "pages": [],
+     "feast": 0
     }
    }
   },
@@ -927,7 +1220,7 @@
      {
       "ok": true,
       "wedge": 0,
-      "cookies": 10,
+      "cookies": 11,
       "item": null,
       "spins": 0
      },
@@ -939,14 +1232,14 @@
      {
       "ok": true,
       "wedge": 3,
-      "cookies": 50,
+      "cookies": 55,
       "item": null,
       "spins": 0
      },
      {
       "ok": true,
       "wedge": 3,
-      "cookies": 50,
+      "cookies": 55,
       "item": null,
       "spins": 0
      },
@@ -959,8 +1252,8 @@
      }
     ],
     "save": {
-     "v": 1,
-     "cookies": 110,
+     "v": 2,
+     "cookies": 121,
      "level": 1,
      "xp": 0,
      "ants": 0,
@@ -981,14 +1274,25 @@
       "i": 0,
       "n": 0
      },
+     "side": {
+      "i": 0,
+      "n": 0
+     },
      "stats": {
-      "earned": 110,
+      "earned": 121,
       "delivered": 0,
       "kg": 0,
       "heaviest": 0,
       "treats": 0,
       "golden": 0,
-      "hatched": 0
+      "hatched": 0,
+      "eggs": 0,
+      "fused": 0,
+      "foes": 0,
+      "crafted": 0,
+      "picked": 0,
+      "away": 0,
+      "tasks": 0
      },
      "daily": {
       "day": 0,
@@ -1002,7 +1306,36 @@
      "secrets": [],
      "boost": 0,
      "video": {},
-     "guide": 0
+     "guide": 0,
+     "zone": "garden",
+     "zones": [
+      "garden"
+     ],
+     "gates": [],
+     "burrows": [],
+     "foes": {},
+     "sp": [],
+     "team": [],
+     "nu": 1,
+     "seen_ants": [],
+     "pity": {},
+     "items": {},
+     "drinks": {},
+     "fx": {},
+     "brews": [],
+     "slots": 1,
+     "starter": 0,
+     "seen": 1800000000000,
+     "away": null,
+     "tasks": {
+      "day": -1,
+      "list": [],
+      "week": -1,
+      "line": [],
+      "got": 0
+     },
+     "pages": [],
+     "feast": 0
     }
    }
   },
@@ -1066,7 +1399,7 @@
      {
       "ok": true,
       "id": "pot",
-      "cookies": 100
+      "cookies": 110
      },
      {
       "ok": false,
@@ -1078,8 +1411,8 @@
      }
     ],
     "save": {
-     "v": 1,
-     "cookies": 115,
+     "v": 2,
+     "cookies": 125,
      "level": 1,
      "xp": 5,
      "ants": 0,
@@ -1106,14 +1439,25 @@
       "i": 0,
       "n": 0
      },
+     "side": {
+      "i": 0,
+      "n": 0
+     },
      "stats": {
-      "earned": 115,
+      "earned": 125,
       "delivered": 1,
       "kg": 2.5,
       "heaviest": 2.5,
       "treats": 0,
       "golden": 0,
-      "hatched": 0
+      "hatched": 0,
+      "eggs": 0,
+      "fused": 0,
+      "foes": 0,
+      "crafted": 0,
+      "picked": 0,
+      "away": 0,
+      "tasks": 0
      },
      "daily": {
       "day": 0,
@@ -1129,7 +1473,36 @@
      ],
      "boost": 0,
      "video": {},
-     "guide": 0
+     "guide": 0,
+     "zone": "garden",
+     "zones": [
+      "garden"
+     ],
+     "gates": [],
+     "burrows": [],
+     "foes": {},
+     "sp": [],
+     "team": [],
+     "nu": 1,
+     "seen_ants": [],
+     "pity": {},
+     "items": {},
+     "drinks": {},
+     "fx": {},
+     "brews": [],
+     "slots": 1,
+     "starter": 0,
+     "seen": 1800000000000,
+     "away": null,
+     "tasks": {
+      "day": -1,
+      "list": [],
+      "week": -1,
+      "line": [],
+      "got": 0
+     },
+     "pages": [],
+     "feast": 0
     }
    }
   },
@@ -1203,7 +1576,7 @@
       "have": 0,
       "need": 2,
       "given": true,
-      "cookies": 200,
+      "cookies": 220,
       "item": [
        "egg",
        "mystery"
@@ -1233,8 +1606,8 @@
      }
     ],
     "save": {
-     "v": 1,
-     "cookies": 304,
+     "v": 2,
+     "cookies": 324,
      "level": 1,
      "xp": 52,
      "ants": 0,
@@ -1264,14 +1637,25 @@
       "i": 0,
       "n": 0
      },
+     "side": {
+      "i": 0,
+      "n": 0
+     },
      "stats": {
-      "earned": 304,
+      "earned": 324,
       "delivered": 1,
       "kg": 20,
       "heaviest": 20,
       "treats": 0,
       "golden": 0,
-      "hatched": 0
+      "hatched": 0,
+      "eggs": 0,
+      "fused": 0,
+      "foes": 0,
+      "crafted": 0,
+      "picked": 0,
+      "away": 0,
+      "tasks": 0
      },
      "daily": {
       "day": 0,
@@ -1285,7 +1669,36 @@
      "secrets": [],
      "boost": 1800000600000,
      "video": {},
-     "guide": 0
+     "guide": 0,
+     "zone": "garden",
+     "zones": [
+      "garden"
+     ],
+     "gates": [],
+     "burrows": [],
+     "foes": {},
+     "sp": [],
+     "team": [],
+     "nu": 1,
+     "seen_ants": [],
+     "pity": {},
+     "items": {},
+     "drinks": {},
+     "fx": {},
+     "brews": [],
+     "slots": 1,
+     "starter": 0,
+     "seen": 1800000000000,
+     "away": null,
+     "tasks": {
+      "day": -1,
+      "list": [],
+      "week": -1,
+      "line": [],
+      "got": 0
+     },
+     "pages": [],
+     "feast": 0
     }
    }
   },
@@ -1315,7 +1728,7 @@
      }
     ],
     "save": {
-     "v": 1,
+     "v": 2,
      "cookies": 22,
      "level": 1,
      "xp": 33,
@@ -1343,6 +1756,10 @@
       "i": 0,
       "n": 0
      },
+     "side": {
+      "i": 0,
+      "n": 0
+     },
      "stats": {
       "earned": 22,
       "delivered": 1,
@@ -1350,7 +1767,14 @@
       "heaviest": 5,
       "treats": 0,
       "golden": 0,
-      "hatched": 0
+      "hatched": 0,
+      "eggs": 0,
+      "fused": 0,
+      "foes": 0,
+      "crafted": 0,
+      "picked": 0,
+      "away": 0,
+      "tasks": 0
      },
      "daily": {
       "day": 0,
@@ -1364,7 +1788,176 @@
      "secrets": [],
      "boost": 0,
      "video": {},
-     "guide": 0
+     "guide": 0,
+     "zone": "garden",
+     "zones": [
+      "garden"
+     ],
+     "gates": [],
+     "burrows": [],
+     "foes": {},
+     "sp": [],
+     "team": [],
+     "nu": 1,
+     "seen_ants": [],
+     "pity": {},
+     "items": {},
+     "drinks": {},
+     "fx": {},
+     "brews": [],
+     "slots": 1,
+     "starter": 0,
+     "seen": 1800000000000,
+     "away": null,
+     "tasks": {
+      "day": -1,
+      "list": [],
+      "week": -1,
+      "line": [],
+      "got": 0
+     },
+     "pages": [],
+     "feast": 0
+    }
+   }
+  },
+  {
+   "name": "an old save at the top keeps everything",
+   "raw": {
+    "v": 1,
+    "cookies": 123456,
+    "level": 25,
+    "xp": 0,
+    "ants": 100,
+    "up": {
+     "strength": 5,
+     "speed": 5,
+     "loads": 2
+    },
+    "own": [
+     "body:royal"
+    ],
+    "wear": {
+     "body": "royal"
+    },
+    "index": {
+     "cheese": {
+      "n": 4,
+      "max": 590,
+      "c": 1
+     }
+    },
+    "quest": {
+     "i": 33,
+     "n": 2
+    },
+    "secrets": [
+     "garden:pot"
+    ],
+    "stats": {
+     "earned": 50000000,
+     "delivered": 900
+    }
+   },
+   "now": 1800000000000,
+   "steps": [],
+   "end": {
+    "answers": [],
+    "save": {
+     "v": 2,
+     "cookies": 123456,
+     "level": 25,
+     "xp": 0,
+     "ants": 100,
+     "up": {
+      "strength": 5,
+      "speed": 5,
+      "loads": 2
+     },
+     "own": [
+      "body:royal"
+     ],
+     "wear": {
+      "body": "royal",
+      "trail": "none",
+      "deco": "none",
+      "egg": "plain"
+     },
+     "index": {
+      "cheese": {
+       "n": 4,
+       "max": 590,
+       "c": 1
+      }
+     },
+     "quest": {
+      "i": 4,
+      "n": 0
+     },
+     "side": {
+      "i": 0,
+      "n": 0
+     },
+     "stats": {
+      "earned": 50000000,
+      "delivered": 900,
+      "kg": 0,
+      "heaviest": 0,
+      "treats": 0,
+      "golden": 0,
+      "hatched": 0,
+      "eggs": 0,
+      "fused": 0,
+      "foes": 0,
+      "crafted": 0,
+      "picked": 0,
+      "away": 0,
+      "tasks": 0
+     },
+     "daily": {
+      "day": 0,
+      "last": -1,
+      "claimed": []
+     },
+     "spin": {
+      "spins": 1,
+      "nextAt": 1800000900000
+     },
+     "secrets": [
+      "garden:pot"
+     ],
+     "boost": 0,
+     "video": {},
+     "guide": 0,
+     "zone": "garden",
+     "zones": [
+      "garden"
+     ],
+     "gates": [],
+     "burrows": [],
+     "foes": {},
+     "sp": [],
+     "team": [],
+     "nu": 1,
+     "seen_ants": [],
+     "pity": {},
+     "items": {},
+     "drinks": {},
+     "fx": {},
+     "brews": [],
+     "slots": 1,
+     "starter": 0,
+     "seen": 1800000000000,
+     "away": null,
+     "tasks": {
+      "day": -1,
+      "list": [],
+      "week": -1,
+      "line": [],
+      "got": 0
+     },
+     "pages": [],
+     "feast": 0
     }
    }
   },
@@ -1419,16 +2012,78 @@
      "a",
      5
     ],
-    "boost": 9000000000000000
+    "boost": 9000000000000000,
+    "v": 2,
+    "sp": [
+     {
+      "u": 1,
+      "k": "honeypot",
+      "s": 9
+     },
+     {
+      "u": 1,
+      "k": "honeypot"
+     },
+     {
+      "u": 2,
+      "k": "nope"
+     },
+     {
+      "u": 3,
+      "k": "royalant"
+     }
+    ],
+    "team": [
+     1,
+     3,
+     3,
+     8
+    ],
+    "gates": [
+     "fence",
+     "x",
+     5
+    ],
+    "keys": "x",
+    "foes": {
+     "spider": 2,
+     "cow": 3
+    },
+    "items": {
+     "clover": 3.5,
+     "gems": 9
+    },
+    "fx": {
+     "sugar": 9000000000
+    },
+    "brews": [
+     {
+      "d": "sugar",
+      "n": 99,
+      "at": 0,
+      "end": 9000000000000000
+     },
+     {
+      "d": "x"
+     }
+    ],
+    "tasks": {
+     "list": "x"
+    },
+    "zones": [
+     "beds",
+     "moon"
+    ],
+    "zone": "moon"
    },
    "now": 1800000000000,
    "steps": [],
    "end": {
     "answers": [],
     "save": {
-     "v": 1,
+     "v": 2,
      "cookies": 0,
-     "level": 25,
+     "level": 50,
      "xp": 0,
      "ants": 100,
      "up": {
@@ -1456,6 +2111,10 @@
       "i": 0,
       "n": 0
      },
+     "side": {
+      "i": 0,
+      "n": 0
+     },
      "stats": {
       "earned": 0,
       "delivered": 0,
@@ -1463,7 +2122,14 @@
       "heaviest": 0,
       "treats": 0,
       "golden": 0,
-      "hatched": 0
+      "hatched": 0,
+      "eggs": 0,
+      "fused": 0,
+      "foes": 0,
+      "crafted": 0,
+      "picked": 0,
+      "away": 0,
+      "tasks": 0
      },
      "daily": {
       "day": 3,
@@ -1481,7 +2147,71 @@
      ],
      "boost": 1800086400000,
      "video": {},
-     "guide": 0
+     "guide": 0,
+     "zone": "garden",
+     "zones": [
+      "garden",
+      "beds"
+     ],
+     "gates": [
+      "fence"
+     ],
+     "burrows": [],
+     "foes": {
+      "spider": 2
+     },
+     "sp": [
+      {
+       "u": 1,
+       "k": "honeypot",
+       "s": 3,
+       "l": 0
+      },
+      {
+       "u": 3,
+       "k": "royalant",
+       "s": 0,
+       "l": 0
+      }
+     ],
+     "team": [
+      1,
+      3
+     ],
+     "nu": 4,
+     "seen_ants": [
+      "honeypot",
+      "royalant"
+     ],
+     "pity": {},
+     "items": {
+      "clover": 3
+     },
+     "drinks": {},
+     "fx": {
+      "sugar": 3600000
+     },
+     "brews": [
+      {
+       "d": "sugar",
+       "n": 10,
+       "at": 0,
+       "end": 1800028800000
+      }
+     ],
+     "slots": 1,
+     "starter": 0,
+     "seen": 1800000000000,
+     "away": null,
+     "tasks": {
+      "day": -1,
+      "list": [],
+      "week": -1,
+      "line": [],
+      "got": 0
+     },
+     "pages": [],
+     "feast": 0
     }
    }
   }

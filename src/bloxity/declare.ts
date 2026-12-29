@@ -1,4 +1,4 @@
-import { BOARDS, VIDEO_ITEMS } from "../game/data.js";
+import { BOARDS, VIDEO_ITEMS, YARD_FOODS } from "../game/data.js";
 
 // Everything this game tells Bloxity it has. Keys are permanent: never rename or reuse one.
 
@@ -42,7 +42,7 @@ export const BADGES = [
   { key: "first-hatch", name: "Hello, Little One", description: "Hatch your first ant.", rarity: "common", got: (p: any) => p.ants >= 1 },
   { key: "nest-10", name: "Proper Hill", description: "Grow your nest to level 10.", rarity: "uncommon", got: (p: any) => p.level >= 10 },
   { key: "team-lift", name: "Heave Together", description: "Lift a giant treat in a Team Lift.", rarity: "uncommon", got: (p: any) => p.stats.treats >= 1 },
-  { key: "index-full", name: "Food Expert", description: "Discover every food in the garden.", rarity: "rare", got: (p: any) => Object.keys(p.index).length >= 8 },
+  { key: "index-full", name: "Food Expert", description: "Discover every food in the garden.", rarity: "rare", got: (p: any) => YARD_FOODS.every((f: string) => p.index[f]) },
   { key: "cheese-boss", name: "Cheese Boss", description: "Carry a cheese slice home.", rarity: "epic", got: (p: any) => !!p.index.cheese },
   { key: "ants-100", name: "One Hundred Ants", description: "Own a full colony of 100 ants.", rarity: "legendary", got: (p: any) => p.ants >= 100 },
 ].map((b) => ({ ...b, icon: `/badges/${b.key}.png` }));

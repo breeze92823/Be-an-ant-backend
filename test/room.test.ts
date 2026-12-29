@@ -60,10 +60,10 @@ describe("garden room", () => {
     a.send("buy", { upgrade: "cookies", level: -5 });
     a.send("wear", { slot: "body", item: "royal" });
     await a.until(() => a.of("no").length >= 4);
-    assert.strictEqual(a.me.cookies, 50000 - 2000 - 250);
+    assert.strictEqual(a.me.cookies, 50000 - 2500 - 250);
     assert.deepStrictEqual([a.me.up.strength, a.me.wear.body], [1, "ember"]);
     await sleep(60);
-    assert.strictEqual((__memory.get("dev_rich") as any).profile.cookies, 47750, "stored at once");
+    assert.strictEqual((__memory.get("dev_rich") as any).profile.cookies, 47250, "stored at once");
   });
 
   it("refuses fake speed, distance, food, rewards and account ids", async () => {
@@ -214,6 +214,75 @@ describe("garden room", () => {
     const b = await enter(room, { token: "forged", name: "Guest" });
     assert.deepStrictEqual([b.body.account, b.body.name], ["", "Guest"]);
     await assert.rejects(enter(room, { token: "down" }), "try again rather than play without your save");
+  });
+
+  it("keeps zones apart, refuses false gates and travel, and stores the journey", async () => {
+    __memory.set("dev_trip", { _id: "dev_trip", profile: { v: 2, cookies: 5000, level: 5, ants: 12, stats: { delivered: 9 } } } as any);
+    const room = await create();
+    const a = await enter(room, { token: "dev:trip" });
+    const b = await enter(room, {});
+    a.send("travel", { gate: "fence" });
+    a.send("gate", { id: "fence" });
+    a.send("travel", { burrow: "fridge" });
+    a.send("egg", { id: "garden", n: 1, at: 0 });
+    await a.until(() => a.of("no").length >= 4);
+    assert.strictEqual(a.body.zone, "garden");
+    a.place(40, 61);
+    a.send("gate", { id: "fence" });
+    a.send("travel", { gate: "fence" });
+    await a.until(() => a.of("area").length);
+    assert.deepStrictEqual([a.of("area")[0].area, a.of("area")[0].first], ["beds", true]);
+    await b.until(() => b.of("away").length);
+    const seen = b.got.length;
+    a.send("pose", { x: a.body.x + 1, y: 0, z: a.body.z });
+    const egg = { x: -22, z: 27 };
+    a.place(egg.x, egg.z + 4);
+    a.send("egg", { id: "garden", n: 1, at: 0 });
+    a.send("egg", { id: "garden", n: 1, at: 0 });
+    await a.until(() => a.of("hatched").length);
+    await sleep(120);
+    assert.strictEqual(a.of("hatched").length, 1, "the same request twice hatches once");
+    assert.strictEqual(a.of("hatched")[0].ants[0].k, "honeypot");
+    assert.ok(!b.got.slice(seen).some((g) => ["pos", "foes", "eggs", "food"].includes(g.type) && JSON.stringify(g.msg).includes(a.id)), "nothing from another zone");
+    a.send("equip", { u: 1, on: true });
+    await a.until(() => a.me.team.length);
+    const saved = (__memory.get("dev_trip") as any).profile;
+    assert.deepStrictEqual([saved.gates, saved.sp.length], [["fence"], 1], "stored at once");
+    await a.room.leave();
+    await sleep(60);
+    const again = await enter(await create(), { token: "dev:trip" });
+    assert.deepStrictEqual([again.me.gates, again.me.team, again.welcome.area], [["fence"], [1], "garden"]);
+  });
+
+  it("loses nothing when the connection drops in the middle of a cutscene, a fight or a brew", async () => {
+    __memory.set("dev_cut", { _id: "dev_cut", profile: { v: 2, cookies: 900, level: 5, ants: 12, items: { gcrumb: 3 }, stats: { delivered: 9 } } } as any);
+    const room = await create();
+    const a = await enter(room, { token: "dev:cut" });
+    a.place(40, 61);
+    a.send("gate", { id: "fence" });
+    await a.until(() => a.of("gate").length);
+    const token = a.room.reconnectionToken;
+    a.room.reconnection.enabled = false;
+    a.room.connection.close(4010);
+    await sleep(60);
+    const again: any = await (await garden()).sdk.reconnect(token);
+    let hello: any = null;
+    again.onMessage("*", (type: any, m: any) => type === "welcome" && (hello = m));
+    await a.until(() => hello);
+    assert.deepStrictEqual([hello.me.gates, hello.area], [["fence"], "garden"]);
+    again.send("travel", { gate: "fence" });
+    await a.until(() => a.body.zone === "beds");
+    a.place(6, 33);
+    again.send("craft", { d: "sugar", at: 0 });
+    again.send("craft", { d: "sugar", at: 0 });
+    await a.until(() => a.body.profile.brews.length);
+    const foe = [...room.sim.zone("beds").foes.values()].find((f: any) => f.guard) as any;
+    a.place(foe.x + 3, foe.z);
+    again.send("fight", { id: foe.id });
+    await again.leave();
+    await sleep(80);
+    const saved = (__memory.get("dev_cut") as any).profile;
+    assert.deepStrictEqual([saved.brews.length, saved.items.gcrumb, saved.cookies >= 900, saved.ants], [1, 0, true, 12]);
   });
 
   it("answers /health at once", async () => {

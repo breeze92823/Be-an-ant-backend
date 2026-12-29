@@ -1,11 +1,16 @@
-// The way a team of ants walks home: round the plants, logs, rocks and other nests. Pure and without dice, so
-// the client can draw the same way the server chose. One distance field per plot, made when first needed.
+// The way a team of ants walks home (to its nest, or to a zone's Burrow): round the plants, logs, rocks and other nests. Pure and without dice, so
+// the client can draw the same way the server chose. One distance field per place food is brought to, made when first needed.
 import { fromPlot } from './rules.js'
+import { groundAt, walkable } from './terrain.js'
 
 const CELL = 1.5
 const PAD = 1.4 // m kept from solids
 const SOLID = 40 // cost of a blocked cell: never impossible, so food dropped in a corner still gets home
+const CLIFF = 200 // ... and of stepping off or up a terrace's edge
 const fields = new Map()
+export const BURROW = -1 // instead of a plot: the zone's Burrow
+// The middle of a Burrow's mouth: where food is handed over.
+export const burrowMouth = (area) => ({ x: area.burrow.x + Math.sin(area.burrow.yaw) * 5.6, z: area.burrow.z + Math.cos(area.burrow.yaw) * 5.6 })
 
 function solids(area, plot) {
   const list = []
@@ -40,7 +45,17 @@ function makeField(area, plot) {
       for (let i = 0; i < w; i++) if (Math.hypot(px(i) - o.x, pz(j) - o.z) < r) cost[j * w + i] = SOLID
     }
   }
-  const goal = fromPlot(area.plots[plot], area.mound.x, area.mound.z)
+  const goal = plot === BURROW ? burrowMouth(area) : fromPlot(area.plots[plot], area.mound.x, area.mound.z)
+  const steps = area.terraces.length > 0
+  const high = new Float32Array(w * h)
+  if (steps) {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const c = j * w + i
+      high[c] = groundAt(area, px(i), pz(j))
+      // Not along an edge: a wide load would hang over it.
+      for (let k = 0; k < 8 && cost[c] === 1; k++) if (!walkable(area, px(i), pz(j), px(i) + Math.cos(k * 0.785) * 1.3, pz(j) + Math.sin(k * 0.785) * 1.3)) cost[c] = 5
+    }
+  }
   const cell = (x, z) => {
     const i = Math.max(0, Math.min(w - 1, Math.floor((x + area.half.x) / CELL)))
     const j = Math.max(0, Math.min(h - 1, Math.floor((z + area.half.z) / CELL)))
@@ -87,7 +102,8 @@ function makeField(area, plot) {
       const j = cj + dj
       if ((!di && !dj) || i < 0 || j < 0 || i >= w || j >= h) continue
       const n = j * w + i
-      const nd = d + Math.hypot(di, dj) * cost[n]
+      const cliff = steps && Math.abs(high[n] - high[c]) > 0.6 && !walkable(area, px(i), pz(j), px(ci), pz(cj)) ? CLIFF : 0
+      const nd = d + Math.hypot(di, dj) * cost[n] + cliff
       if (nd >= dist[n] - 1e-4) continue
       dist[n] = nd
       next[n] = c
@@ -98,6 +114,7 @@ function makeField(area, plot) {
 }
 
 // From (x, z) to the edge of the plot's mound: { points: [x0, z0, x1, z1, ...], length }. `stop` = m from its centre.
+// plot = its index, or BURROW.
 export function routeHome(area, plot, x, z, stop) {
   const key = `${area.id}:${plot}`
   let f = fields.get(key)
@@ -106,6 +123,7 @@ export function routeHome(area, plot, x, z, stop) {
   for (let c = f.next[f.cell(x, z)]; c >= 0; c = f.next[c]) cells.push([f.px(c % f.w), f.pz(Math.floor(c / f.w))])
   cells.push([f.goal.x, f.goal.z])
   const clear = (a, b) => {
+    if (!walkable(area, a[0], a[1], b[0], b[1])) return false
     const d = Math.hypot(b[0] - a[0], b[1] - a[1])
     const n = Math.ceil(d / 0.7)
     for (let i = 0; i <= n; i++) if (f.cost[f.cell(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n)] > 1) return false

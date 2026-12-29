@@ -16,10 +16,12 @@ interface Seat {
 }
 
 // Answers that mean something was bought or won: stored at once.
-const VALUABLE = new Set(["bought", "gift", "hatch"]);
+const VALUABLE = new Set(["bought", "gift", "hatched", "brewing", "brewed", "found"]);
+// ... and what a player is told about themselves that is worth storing at once (others hear it too).
+const OWN = new Set(["hatch", "gate"]);
 const everywhere = new Map<string, { room: GardenRoom; sessionId: string }>(); // account -> where it plays (this process)
 
-// One garden: six plots, one shared simulation (game/sim.js) that decides everything. Clients only ask.
+// One room: six plots, several zones, one shared simulation (game/sim.js) that decides everything. Clients only ask.
 export class GardenRoom extends Room<{ state: GardenState }> {
   maxClients = ROOM_MAX_CLIENTS;
   state = new GardenState();
@@ -45,8 +47,9 @@ export class GardenRoom extends Room<{ state: GardenState }> {
       const now = Date.now();
       if (now - this.sentAt < POSITIONS_MS - 5) return;
       this.sentAt = now;
-      const p = this.sim.positions();
-      if (p.length) this.broadcast("pos", { t: now, p });
+      // Positions go only to the players in the same zone.
+      const moved = this.sim.movedByZone();
+      for (const [zone, p] of moved) for (const q of this.sim.inZone(zone)) this.deliver(q.id, "pos", { t: now, p });
     }, TICK_MS);
   }
 
@@ -54,16 +57,12 @@ export class GardenRoom extends Room<{ state: GardenState }> {
   private deliver(to: string, type: string, msg: any) {
     if (to === "*") {
       this.broadcast(type, msg);
-      const seat = msg?.id && this.seats.get(msg.id);
-      if (!seat) return;
-      if (type === "deliver") seat.saver.touch();
-      else if (VALUABLE.has(type)) seat.saver.touch(true);
       return;
     }
     const seat = this.seats.get(to);
     if (!seat || (type === "welcome" && !msg.again)) return; // greet() says that
     if (type === "me") seat.saver.touch();
-    else if (VALUABLE.has(type) || (type === "earned" && msg.quests.length)) seat.saver.touch(true);
+    else if (VALUABLE.has(type) || (OWN.has(type) && msg.id === to) || (type === "earned" && msg.quests.length)) seat.saver.touch(true);
     if (type === "earned" || type === "gift") bloxity.progressed(this, to);
     try {
       seat.client.send(type, msg);

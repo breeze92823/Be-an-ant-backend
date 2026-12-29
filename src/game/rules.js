@@ -1,7 +1,8 @@
 // The rules of the game as pure functions over plain objects. No Three.js, no DOM, no clock of its own
 // (callers pass `now` in ms and `rng`). sim.js runs a room with these; the server runs the same files.
 import {
-  COLONY, COSMETICS, DAILY, DEFAULT_WEAR, DOUBLE_DELIVERY_MIN_UNITS, FOOD_IDS, FOODS, GOLDEN, HAUL, MOVE, QUESTS, SPIN, TREAT, UPGRADES, VIDEO_ITEMS,
+  ANTS, ANT_ROOM, AREAS, BREW, COLONY, COSMETICS, DAILY, DEFAULT_WEAR, DOUBLE_DELIVERY_MIN_UNITS, DRINKS, EGGS, FOES, FOOD_IDS, FOODS, GOLDEN, HARVEST, HAUL, ITEMS, LINK, MOVE, QUESTS, SPIN,
+  STAR, START_AREA, TALENTS, TREAT, UPGRADES, VIDEO_ITEMS, YARD_FOODS, ZONES,
 } from './data.js'
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
@@ -10,35 +11,76 @@ export const DAY_MS = 86_400_000
 export const COOKIES_MAX = 1e12
 
 // --- Numbers -----------------------------------------------------------------------------
-export const xpNeed = (level) => (level >= COLONY.maxLevel ? Infinity : Math.round(COLONY.xpBase * COLONY.xpGrowth ** (level - 1)))
-export const antLimit = (level) => COLONY.antsPerLevel * level
+const xpCurve = (level) => Math.round(COLONY.xpBase * COLONY.xpGrowth ** (Math.min(level, COLONY.xpBend) - 1) * COLONY.xpGrowthLate ** Math.max(0, level - COLONY.xpBend))
+export const xpNeed = (level) => (level >= COLONY.maxLevel ? Infinity : xpCurve(level))
+export const antLimit = (level) => Math.min(COLONY.maxAnts, COLONY.antsPerLevel * level)
 // `ants` = hatched so far (the player's own ant is not counted).
 export const antCost = (ants) => (ants < 2 ? COLONY.antCostBase : Math.round(COLONY.antCostBase * COLONY.antCostGrowth ** (ants - 1)))
 export const strength = (p) => COLONY.baseStrength + p.up.strength * UPGRADES.strength.step
-export const power = (p) => strength(p) * (1 + p.ants)
+
+// --- Special ants in the colony. sp = [{ u, k: kind, s: stars, l: locked }], team = the equipped ones' u -------------
+export const antLift = (a) => Math.round(ANTS[a.k].lift * (1 + STAR.bonus * a.s) * 1e4) / 1e4 // in plain ants
+export const teamOf = (p) => (p.team.length ? p.team.map((u) => p.sp.find((a) => a.u === u)).filter(Boolean) : [])
+export const antsUsed = (p) => teamOf(p).reduce((n, a) => n + ANTS[a.k].takes, 0)
+export const plainAnts = (p) => p.ants - antsUsed(p)
+export function talent(p, id) {
+  let v = 0
+  if (p.team.length) for (const a of teamOf(p)) if (ANTS[a.k].talent === id) v += TALENTS[id].step
+  return Math.min(TALENTS[id].max, v)
+}
+export const drinkOn = (p, id) => (p.fx[id] ?? 0) > 0
+const liftBonus = (p) => 1 + (drinkOn(p, 'shake') ? DRINKS.shake.lift : 0)
+// kg one plain ant (or the player) lifts right now, and the whole colony's kg.
+export const antKg = (p) => strength(p) * liftBonus(p)
+export const power = (p) => Math.round((1 + plainAnts(p) + teamOf(p).reduce((n, a) => n + antLift(a), 0)) * antKg(p) * 100) / 100
+export const attackBonus = (p) => 1 + talent(p, 'fierce') + (drinkOn(p, 'chili') ? DRINKS.chili.attack : 0) + (p.pages.includes('foes') ? 0.05 : 0)
+export const heartsOf = (p) => 5 + (drinkOn(p, 'tea') ? DRINKS.tea.hearts : 0)
+export const goldenBonus = (p) => 1 + talent(p, 'lucky') + (drinkOn(p, 'lucky') ? DRINKS.lucky.golden : 0)
 // Teams of followers that may be on their way home at once. The player can carry one piece on top of that.
-export const maxTeams = (p) => 1 + p.up.loads
+export const maxTeams = (p) => 1 + p.up.loads + (drinkOn(p, 'dewtonic') ? DRINKS.dewtonic.teams : 0)
 // m/s of a team carrying food home, fixed when it sets off.
 export const haulSpeed = (p, knobs) => HAUL.speed * speedBonus(p) * (knobs?.moveSpeed ?? 1)
 // Radius of the mound on the plot, which is where teams arrive.
-export const moundRadius = (level) => 2.3 + 6.3 * ((clamp(level, 1, COLONY.maxLevel) - 1) / (COLONY.maxLevel - 1)) ** 0.62
-// Who takes a piece that needs `need` ants: { how: 'team' } = followers alone, { how: 'self' } = the player with the
-// followers' help, or { why, need } = nobody. free = lifters with nothing to do, the player included;
-// carrying = the player has a load; busy = the player is tied up in another way (Team Lift); teams = teams out.
-export function liftPlan(p, { need, free, carrying, busy, teams }) {
-  const followers = free - (carrying || busy ? 0 : 1)
-  if (teams < maxTeams(p) && need <= followers) return { how: 'team' }
-  if (need > 1 + p.ants) return { why: 'heavy', need: need - 1 - p.ants }
-  if (carrying) return { why: 'hands' }
-  if (busy || need > free) return { why: 'busy' }
-  return { how: 'self' }
+export const moundRadius = (level) => 2.3 + 6.3 * ((clamp(level, 1, 25) - 1) / 24) ** 0.62
+
+// The smallest group that can lift `kg`: plain ants first, special ones only when it needs them.
+// crew = who has nothing to do: { self: 0 | 1, plain, sp: [{ u, lift }] }. Returns { plain, sp: [u], force } or null.
+export function pickCrew(kg, each, crew) {
+  let left = Math.max(0, kg / each - crew.self - 1e-6)
+  const pool = [...crew.sp].sort((a, b) => a.lift - b.lift)
+  const sp = []
+  let lift = 0
+  while (left - lift > crew.plain) {
+    if (!pool.length) return null
+    // The lightest one that settles it, else the strongest and on.
+    let i = pool.findIndex((a) => left - lift - a.lift <= crew.plain)
+    if (i < 0) i = pool.length - 1
+    const [a] = pool.splice(i, 1)
+    sp.push(a.u)
+    lift += a.lift
+  }
+  const plain = Math.max(0, Math.ceil(left - lift - 1e-9))
+  if (!crew.self && !plain && !sp.length) return crew.plain ? { plain: 1, sp, force: each } : pool.length ? { plain: 0, sp: [pool[0].u], force: pool[0].lift * each } : null
+  return { plain, sp, force: (crew.self + plain + lift) * each }
 }
-export const speedBonus = (p) => 1 + p.up.speed * UPGRADES.speed.step
-// Whole ants per load: a 4 kg crumb takes one 5 kg ant.
-export const antsFor = (kg, perAnt) => Math.max(1, Math.ceil(kg / perAnt - 1e-9))
+// Who takes a piece of `kg`: { how: 'team', crew } = followers alone, { how: 'self', crew } = the player with the
+// followers' help, or { why, need: kg missing, ants: plain ants missing } = nobody. crew = as above (self = 1 when the player's
+// hands are free); carrying = the player has a load; teams = teams out; home = there is somewhere to send a team.
+export function liftPlan(p, { kg, crew, carrying, teams, home = true, homeOnly = false }) {
+  const each = antKg(p)
+  const team = home && !homeOnly && teams < maxTeams(p) ? pickCrew(kg, each, { ...crew, self: 0 }) : null
+  if (team) return { how: 'team', crew: team }
+  const all = power(p)
+  if (kg > all + 1e-6) return { why: 'heavy', need: Math.round((kg - all) * 10) / 10, ants: Math.ceil((kg - all) / each - 1e-6) }
+  if (carrying) return { why: 'hands' }
+  const self = crew.self ? pickCrew(kg, each, crew) : null
+  return self ? { how: 'self', crew: self } : { why: 'busy' }
+}
+export const bodies = (load) => (load.how === 'self' ? 1 : 0) + load.ants + load.sp.length
+export const speedBonus = (p) => Math.round((1 + p.up.speed * UPGRADES.speed.step + talent(p, 'haste') + (drinkOn(p, 'sugar') ? DRINKS.sugar.speed : 0) + 0.01 * p.pages.filter((x) => x.startsWith('ants:')).length + (p.pages.includes('zones') ? 0.03 : 0)) * 1000) / 1000
 // 1 .. 0.75: how much a load slows the colony.
 export const loadSpeed = (used, total) => 1 - MOVE.loadSlow * clamp(total > 0 ? used / total : 0, 0, 1)
-export const foodValue = (type, kg, golden = false) => Math.max(1, Math.round(kg * FOODS[type].rate * (golden ? GOLDEN.value : 1)))
+export const foodValue = (type, kg, golden = false) => Math.max(1, Math.round(kg * FOODS[type].rate * (golden === 2 ? GOLDEN.guardedValue : golden ? GOLDEN.value : 1)))
 // The size a piece is drawn at: grows with its weight (cube root, a little exaggerated).
 export const foodSize = (type, kg) => {
   const f = FOODS[type]
@@ -50,25 +92,43 @@ export function rollKg(type, rng) {
   return kg < 10 ? Math.round(kg * 10) / 10 : Math.round(kg)
 }
 // About 5 % of the current level's XP: what prizes are measured in.
-export const unit = (level) => Math.max(10, Math.round(COLONY.xpBase * 0.05 * COLONY.xpGrowth ** (Math.min(level, COLONY.maxLevel) - 1)))
+export const unit = (level) => Math.max(10, Math.round(xpCurve(Math.min(level, COLONY.maxLevel)) * 0.05))
 export const unitsToCookies = (units, level) => Math.round(units * unit(level))
 
 // --- The player's save --------------------------------------------------------------------
 export function newProfile(now = 0) {
   return {
-    v: 1, cookies: 0, level: 1, xp: 0, ants: 0,
+    v: 2, cookies: 0, level: 1, xp: 0, ants: 0,
     up: { strength: 0, speed: 0, loads: 0 },
     own: [], // cosmetics as 'slot:id'; free ones are never listed
     wear: { ...DEFAULT_WEAR },
     index: {}, // food -> { n, max, c } (carried, heaviest, reward claimed)
     quest: { i: 0, n: 0 }, // which one, progress
-    stats: { earned: 0, delivered: 0, kg: 0, heaviest: 0, treats: 0, golden: 0, hatched: 0 },
+    side: { i: 0, n: 0 }, // the small one next to it
+    stats: { earned: 0, delivered: 0, kg: 0, heaviest: 0, treats: 0, golden: 0, hatched: 0, eggs: 0, fused: 0, foes: 0, crafted: 0, picked: 0, away: 0, tasks: 0 },
     daily: { day: 0, last: -1, claimed: [] },
     spin: { spins: SPIN.start, nextAt: now + SPIN.every * 1000 },
     secrets: [],
     boost: 0, // 2x Cookies until (ms)
     video: {}, // video item -> videos watched so far
     guide: 0, // first-minute hints done
+    // --- The journey (version 2) ---
+    zone: START_AREA, // where the player was last
+    zones: [START_AREA], // seen
+    gates: [], // opened ways
+    burrows: [], // found, by zone
+    foes: {}, // guard or attacker -> times beaten (a beaten guard's key is for good)
+    sp: [], team: [], nu: 1, // special ants, the equipped ones, the next number
+    seen_ants: [], // kinds ever hatched
+    pity: {}, // egg -> [hatches since Epic or better, since Legendary or better]
+    items: {}, drinks: {}, fx: {}, // ingredients, bottles, ms left of what was drunk
+    brews: [], slots: 1, // { d, n, at, end }
+    starter: 0,
+    seen: now, // ms, last time here
+    away: null, // { c, h, days } waiting to be collected
+    tasks: { day: -1, list: [], week: -1, line: [], got: 0 },
+    pages: [], // finished Index pages that were claimed
+    feast: 0,
   }
 }
 
@@ -89,6 +149,9 @@ export function readProfile(raw, now = 0) {
     if (e && e.n > 0) p.index[f] = { n: int(e.n, 1, 1e9, 1), max: num(e.max, 1e6), c: e.c ? 1 : 0 }
   }
   p.quest = { i: int(raw.quest?.i, 0, 1e6, 0), n: num(raw.quest?.n, 1e12) }
+  p.side = { i: int(raw.side?.i, 0, 1e6, 0), n: num(raw.side?.n, 1e12) }
+  // A formula quest keeps its size over a visit's end.
+  for (const q of ['quest', 'side']) if (raw[q]?.t && typeof raw[q].t.type === 'string' && raw[q].t.n > 0 && (!raw[q].t.food || FOODS[raw[q].t.food])) p[q].t = { ...raw[q].t, pay: num(raw[q].t.pay, unitsToCookies(4, p.level)) }
   for (const k of Object.keys(p.stats)) p.stats[k] = num(raw.stats?.[k], 1e15)
   const day = int(raw.daily?.day, 0, DAILY.length, 0)
   p.daily = {
@@ -103,6 +166,51 @@ export function readProfile(raw, now = 0) {
   p.boost = Number.isFinite(raw.boost) ? clamp(raw.boost, 0, now + 24 * 3600 * 1000) : 0
   for (const v of VIDEO_ITEMS) if (raw.video?.[v.id] > 0) p.video[v.id] = int(raw.video[v.id], 0, 100, 0)
   p.guide = int(raw.guide, 0, 100, 0)
+  if (!(raw.v >= 2)) {
+    // A save from before the journey: the first four quests are the same, the fifth now is the fence.
+    p.quest = { i: Math.min(4, p.quest.i), n: p.quest.i < 4 ? p.quest.n : 0 }
+    return p
+  }
+  const ids = (list, ok, max = 200) => (Array.isArray(list) ? [...new Set(list.filter((x) => typeof x === 'string' && ok(x)))].slice(0, max) : [])
+  const has = (o, k) => Object.hasOwn(o, k)
+  p.zones = [START_AREA, ...ids(raw.zones, (z) => has(AREAS, z) && z !== START_AREA)]
+  p.gates = ids(raw.gates, (g) => has(LINK, g))
+  p.burrows = ids(raw.burrows, (z) => has(AREAS, z) && AREAS[z].burrow)
+  p.zone = p.zones.includes(raw.zone) ? raw.zone : START_AREA
+  for (const k of Object.keys(FOES)) if (raw.foes?.[k] > 0) p.foes[k] = int(raw.foes[k], 1, 1e9, 1)
+  p.nu = int(raw.nu, 1, 1e9, 1)
+  if (Array.isArray(raw.sp)) {
+    const used = new Set()
+    for (const a of raw.sp) {
+      if (!a || !has(ANTS, a.k) || !Number.isInteger(a.u) || used.has(a.u) || p.sp.length >= ANT_ROOM) continue
+      used.add(a.u)
+      p.sp.push({ u: a.u, k: a.k, s: int(a.s, 0, STAR.max, 0), l: a.l ? 1 : 0 })
+      p.nu = Math.max(p.nu, a.u + 1)
+    }
+  }
+  let room = p.ants
+  for (const u of Array.isArray(raw.team) ? raw.team : []) {
+    const a = p.sp.find((x) => x.u === u)
+    if (!a || p.team.includes(u) || ANTS[a.k].takes > room) continue
+    room -= ANTS[a.k].takes
+    p.team.push(u)
+  }
+  p.seen_ants = ids([...(Array.isArray(raw.seen_ants) ? raw.seen_ants : []), ...p.sp.map((a) => a.k)], (k) => has(ANTS, k))
+  for (const e of Object.keys(EGGS)) if (Array.isArray(raw.pity?.[e])) p.pity[e] = [int(raw.pity[e][0], 0, 1e6, 0), int(raw.pity[e][1], 0, 1e6, 0)]
+  for (const i of Object.keys(ITEMS)) if (raw.items?.[i] > 0) p.items[i] = int(raw.items[i], 0, 1e6, 0)
+  for (const d of Object.keys(DRINKS)) {
+    if (raw.drinks?.[d] > 0) p.drinks[d] = int(raw.drinks[d], 0, 1e5, 0)
+    if (raw.fx?.[d] > 0) p.fx[d] = num(raw.fx[d], BREW.stackMin * 60000)
+  }
+  p.slots = int(raw.slots, 1, 1 + BREW.slotPrice.length, 1)
+  if (Array.isArray(raw.brews)) p.brews = raw.brews.filter((b) => b && has(DRINKS, b.d) && Number.isFinite(b.at) && Number.isFinite(b.end)).slice(0, p.slots).map((b) => ({ d: b.d, n: int(b.n, 1, 10, 1), at: b.at, end: Math.min(b.end, now + 8 * 3600_000) }))
+  p.starter = raw.starter ? 1 : 0
+  p.seen = Number.isFinite(raw.seen) ? Math.min(raw.seen, now) : now
+  if (raw.away && raw.away.c > 0) p.away = { c: Math.floor(num(raw.away.c, COOKIES_MAX)), h: num(raw.away.h, 24), days: int(raw.away.days, 0, 1e5, 0) }
+  const task = (t) => t && typeof t.type === 'string' && Number.isFinite(t.n) && Number.isFinite(t.have)
+  if (raw.tasks && Array.isArray(raw.tasks.list)) p.tasks = { day: int(raw.tasks.day, -1, 1e6, -1), list: raw.tasks.list.filter(task).slice(0, 5), week: int(raw.tasks.week, -1, 1e6, -1), line: (raw.tasks.line ?? []).filter?.(task).slice(0, 5) ?? [], got: raw.tasks.got ? 1 : 0 }
+  p.pages = ids(raw.pages, (x) => x.length < 40)
+  p.feast = int(raw.feast, 0, 1e6, 0)
   return p
 }
 // Nothing worth keeping yet (used by the guest -> account copy).
@@ -186,7 +294,7 @@ export function wear(p, slot, id) {
 
 // One delivered piece: Cookies, XP, Index, stats.
 export function deliver(p, load, now, knobs) {
-  const cookies = earnCookies(p, load.value, now, knobs)
+  const cookies = earnCookies(p, load.value * (load.zone && load.zone === harvestZone(p, now) ? HARVEST.value : 1), now, knobs)
   const levels = earnXp(p, load.value, knobs)
   const e = (p.index[load.type] ??= { n: 0, max: 0, c: 0 })
   const discovered = e.n === 0
@@ -196,8 +304,23 @@ export function deliver(p, load, now, knobs) {
   p.stats.kg += load.kg
   p.stats.heaviest = Math.max(p.stats.heaviest, load.kg)
   if (load.golden) p.stats.golden++
+  if (load.type === 'feast') p.feast++
   return { cookies, levels, discovered }
 }
+
+// Fresh Harvest: every four hours another zone pays double. The order comes from the UTC clock and is the same for
+// everybody; a zone somebody has not opened yet is passed over for the next one in it.
+export function harvestZone(p, now) {
+  if (p.zones.length < 3) return null
+  const slot = Math.floor(now / (HARVEST.hours * 3600_000))
+  const n = ZONES.length - 1
+  for (let i = 0; i < n; i++) {
+    const id = ZONES[1 + ((slot * 5 + i * 4) % n)].id
+    if (p.zones.includes(id)) return id
+  }
+  return null
+}
+export const harvestEnds = (now) => (Math.floor(now / (HARVEST.hours * 3600_000)) + 1) * HARVEST.hours * 3600_000
 
 export function claimIndex(p, food, now, knobs) {
   const e = Object.hasOwn(p.index, food) ? p.index[food] : null
@@ -211,24 +334,29 @@ export function claimIndex(p, food, now, knobs) {
 // The i-th quest: the fixed list, then an endless formula that fits the player's strength.
 export function questAt(i, p) {
   if (i < QUESTS.length) return QUESTS[i]
-  const k = i - QUESTS.length
+  return sideQuest(i - QUESTS.length, p, 2)
+}
+// Made by formula, sized to the colony: the side quest that always runs next to the main one, and (twice as big) what
+// follows when the main ones are done.
+export function sideQuest(k, p, size = 1) {
   const level = p.level
-  const pay = unitsToCookies(0.8 + 0.2 * (k % 4), level)
+  if (level < 10) size *= 0.5 // the first hour goes quickly
+  const pay = Math.round(unitsToCookies(0.5 + 0.15 * (k % 4), level) * size)
   switch (k % 5) {
     case 0:
-      return { type: 'kg', n: Math.round((power(p) * 8) / 10) * 10 || 10, pay }
+      return { type: 'kg', n: Math.round((power(p) * 14 * size) / 10) * 10 || 10, pay }
     case 1:
-      return { type: 'cookies', n: unitsToCookies(6, level), pay }
+      return { type: 'pieces', n: Math.ceil(12 * size), pay }
     case 2: {
       // The heaviest kind this colony can surely lift.
       let food = 'crumb'
-      for (const f of FOOD_IDS) if (FOODS[f].kg[1] <= power(p)) food = f
-      return { type: 'deliver', food, n: food === 'cheese' ? 2 : 4, pay }
+      for (const f of FOOD_IDS) if (!FOODS[f].trophy && p.zones.includes(FOODS[f].zone) && FOODS[f].kg[1] <= power(p) && FOODS[f].kg[1] > FOODS[food].kg[1]) food = f
+      return { type: 'deliver', food, n: Math.ceil(3 * size), pay }
     }
     case 3:
-      return { type: 'treat', n: 1, pay: pay * 2 }
+      return p.zones.length > 1 ? { type: 'pick', n: Math.ceil(3 * size), pay } : { type: 'treat', n: 1, pay }
     default:
-      return p.ants < antLimit(COLONY.maxLevel) ? { type: 'ants', n: Math.min(p.ants + 3, antLimit(COLONY.maxLevel)), pay } : { type: 'kg', n: power(p) * 12, pay }
+      return p.zones.length > 1 ? { type: 'foe', n: Math.ceil(size), any: 1, pay } : { type: 'pieces', n: 6, pay }
   }
 }
 // Formula quests are fixed when they start (q.t), so they don't move while being played.
@@ -241,27 +369,41 @@ export function currentQuest(p) {
 // Quests about what the player has (not does) read it from the save, so old progress counts.
 export function questProgress(p) {
   const t = currentQuest(p)
-  const n = t.type === 'ants' ? p.ants : t.type === 'level' ? p.level : t.type === 'foods' ? Object.keys(p.index).length : p.quest.n
+  const have = {
+    ants: () => p.ants, level: () => p.level, foods: () => Object.keys(p.index).length, gate: () => (p.gates.includes(t.link) ? 1 : 0), egg: () => p.stats.eggs, team: () => p.team.length,
+    foe: () => (t.any ? p.quest.n : p.foes[t.foe] ?? 0), burrows: () => p.burrows.length,
+  }[t.type]
+  const n = have ? have() : p.quest.n
   return { ...t, i: p.quest.i, have: Math.min(n, t.n), done: n >= t.n }
 }
-// Something happened: ev = { deliver: food, kg, cookies, golden } | { buy: 1 } | { treat: 1 }.
-export function questEvent(p, ev) {
-  const t = currentQuest(p)
-  if (t.type === 'deliver' && ev.deliver === t.food) p.quest.n++
-  else if (t.type === 'kg' && ev.kg) p.quest.n += ev.kg
-  else if (t.type === 'cookies' && ev.cookies) p.quest.n += ev.cookies
-  else if (t.type === 'golden' && ev.golden) p.quest.n++
-  else if (t.type === 'buy' && ev.buy) p.quest.n++
-  else if (t.type === 'treat' && ev.treat) p.quest.n++
+// Something happened: ev = { deliver: food, kg, cookies, golden } | { buy: 1 } | { treat: 1 } | { drink: 1 } | { pick: 1 } | { foe: 1 }.
+const counts = (t, ev) => {
+  if (t.type === 'deliver') return ev.deliver === t.food ? 1 : 0
+  if (t.type === 'pieces') return ev.deliver ? 1 : 0
+  return Number(ev[t.type]) || 0 // golden is true or false, kg and cookies are amounts
 }
+export function questEvent(p, ev) {
+  p.quest.n += counts(currentQuest(p), ev)
+  p.side.n += counts(currentSide(p), ev)
+}
+export function currentSide(p) {
+  return (p.side.t ??= sideQuest(p.side.i, p))
+}
+export const sideProgress = (p) => ({ ...currentSide(p), have: Math.min(p.side.n, currentSide(p).n) })
+export const questPay = (q, level) => q.pay ?? unitsToCookies(q.units ?? 0.5, level)
 // Pays and moves on while the current quest is done; returns the finished ones.
 export function settleQuests(p, now, knobs) {
   const done = []
   for (let guard = 0; guard < 10; guard++) {
     const q = questProgress(p)
     if (!q.done) break
-    done.push({ ...q, cookies: earnCookies(p, q.pay, now, knobs) })
+    done.push({ ...q, cookies: earnCookies(p, questPay(q, p.level), now, knobs) })
     p.quest = { i: p.quest.i + 1, n: 0 }
+  }
+  const side = currentSide(p)
+  if (p.side.n >= side.n) {
+    done.push({ ...side, side: 1, cookies: earnCookies(p, side.pay, now, knobs) })
+    p.side = { i: p.side.i + 1, n: 0 }
   }
   return done
 }
@@ -362,7 +504,7 @@ export const treatKg = (totalPower) => Math.max(TREAT.minKg, Math.round(totalPow
 // Cookies per kg that food of this weight pays (read off the food table between its entries).
 export function rateFor(kg) {
   let prev = null
-  for (const id of FOOD_IDS) {
+  for (const id of YARD_FOODS) {
     const f = FOODS[id]
     const m = (f.kg[0] + f.kg[1]) / 2
     if (kg <= m) return prev ? prev.r + ((f.rate - prev.r) * (kg - prev.m)) / (m - prev.m) : f.rate
@@ -377,11 +519,11 @@ export function treatWeight(kg, s) {
   const lost = Math.max(0, s - TREAT.softenAfter) * TREAT.softenRate
   return Math.max(0.5, kg * Math.max(TREAT.softenMin, 1 - lost))
 }
-// Splits the pot by ants given: [{ id, ants }] -> { id: cookies }.
+// Splits the pot by strength given: [{ id, kg }] -> { id: cookies }.
 export function treatShares(value, team) {
-  const total = team.reduce((n, t) => n + t.ants, 0)
+  const total = team.reduce((n, t) => n + t.kg, 0)
   const out = {}
-  for (const t of team) out[t.id] = total ? Math.max(TREAT.minCookies, Math.round((value * t.ants) / total)) : 0
+  for (const t of team) out[t.id] = total ? Math.max(TREAT.minCookies, Math.round((value * t.kg) / total)) : 0
   return out
 }
 

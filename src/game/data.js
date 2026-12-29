@@ -1,17 +1,29 @@
 // Every number the game rules run on. Pure data: no Three.js, no DOM. The server keeps its own copy
 // of src/game/ (Be-an-ant-backend/src/game, written by `npm run sync`), so a change here goes there too.
 
-export const RULES_VERSION = 1
+import { JOURNEY, LINKS } from './zones.js'
+import { ZONE_FOODS } from './foods.js'
+
+export { FOODS, FOOD_IDS, RARITY, YARD_FOODS, ZONE_FOODS } from './foods.js'
+export { ANTS, ANT_IDS, ANT_ROOM, EGGS, EGG_LIST, PITY, STAR, TALENTS, TIERS, TIER_IDS } from './ants.js'
+export { FIGHT, FOES } from './foes.js'
+export { BIG_BENCH, BREW, DRINKS, DRINK_IDS, ITEMS, ITEM_IDS, STARTER } from './items.js'
+export { FUSES, GEARS, HARVEST, LINK, LINKS } from './zones.js'
+
+export const RULES_VERSION = 2
 
 // --- Colony ------------------------------------------------------------------------
 export const COLONY = {
   baseStrength: 5, // kg one ant lifts before upgrades
-  antsPerLevel: 4, // ant limit = antsPerLevel x nest level
-  maxLevel: 25,
-  xpBase: 120, // nest XP for level 2
-  xpGrowth: 1.6,
+  antsPerLevel: 4, // ant limit = antsPerLevel x nest level ...
+  maxAnts: 100, // ... and never more than this (reached at level 25)
+  maxLevel: 50, // levels 26 to 50 give nest looks, away time and brew slots
+  xpBase: 210, // nest XP for level 2
+  xpGrowth: 1.7, // per level up to `xpBend` ...
+  xpBend: 12,
+  xpGrowthLate: 1.21, // ... and after it
   antCostBase: 15, // the first two ants, and the base of the curve after them
-  antCostGrowth: 1.12,
+  antCostGrowth: 1.168,
 }
 
 // --- Player movement (the client moves, the server checks against the same numbers) ----
@@ -29,6 +41,12 @@ export const REACH = {
   nest: 7, // to the nest centre, for hatching
   treat: 9, // to the Team Lift treat's edge
   secret: 4.5,
+  gate: 7.5,
+  burrow: 8, // delivery at a Burrow, and travelling from it
+  find: 18, // a Burrow this close is found
+  egg: 6.5,
+  bench: 7,
+  pick: 4,
   plotPad: 1.5, // the delivery zone reaches this far past the plot's border
   serverSlack: 4, // extra the server grants for lag
 }
@@ -39,28 +57,7 @@ export const HAUL = {
   gather: 0.7, // s from the lift until the team sets off
 }
 
-// --- Food -----------------------------------------------------------------------------
-// kg [min, max], rate = Cookies per kg, size = radius in m at the middle weight, count = how many the
-// garden holds, respawn = s until a carried-off one is replaced, mid = where it lands (0 = along the
-// plots, 1 = the middle of the garden).
-export const RARITY = {
-  common: { name: 'Common', color: '#7be04a' },
-  rare: { name: 'Rare', color: '#4aa8ff' },
-  epic: { name: 'Epic', color: '#c77dff' },
-  legendary: { name: 'Legendary', color: '#ffc93c' },
-}
-export const FOODS = {
-  leaf: { name: 'Leaf', kg: [2, 3], rate: 2.0, rarity: 'common', size: 0.95, count: 15, respawn: 6, mid: 0.2, reward: 10 },
-  crumb: { name: 'Crumb', kg: [4, 8], rate: 2.1, rarity: 'common', size: 1.05, count: 18, respawn: 6, mid: 0.15, reward: 10 },
-  seed: { name: 'Seed', kg: [15, 22], rate: 2.6, rarity: 'common', size: 1.5, count: 12, respawn: 20, mid: 0.3, reward: 20 },
-  acorn: { name: 'Acorn', kg: [30, 55], rate: 3, rarity: 'rare', size: 1.75, count: 8, respawn: 45, mid: 0.45, reward: 60 },
-  berry: { name: 'Berry', kg: [70, 110], rate: 3.6, rarity: 'rare', size: 2.4, count: 6, respawn: 90, mid: 0.55, reward: 250 },
-  mushroom: { name: 'Mushroom', kg: [140, 200], rate: 4.6, rarity: 'epic', size: 2.9, count: 4, respawn: 140, mid: 0.7, reward: 1200 },
-  donut: { name: 'Donut', kg: [260, 360], rate: 7, rarity: 'epic', size: 3.7, count: 3, respawn: 200, mid: 0.8, reward: 6000 },
-  cheese: { name: 'Cheese Slice', kg: [450, 600], rate: 40, rarity: 'legendary', size: 4.8, count: 2, respawn: 160, mid: 0.95, reward: 50000 },
-}
-export const FOOD_IDS = Object.keys(FOODS)
-
+// --- Food (the foods themselves are in foods.js) ------------------------------------------------
 export const SPAWN_RULES = {
   liftable: 4, // every player always has at least this many pieces they can lift ...
   liftableRange: 34, // ... this close to their plot (m)
@@ -69,7 +66,7 @@ export const SPAWN_RULES = {
   dropTime: 1.1, // s of the drop-in animation (not liftable until it lands)
   abandoned: 180, // s a dropped, half-carried piece waits before it counts as wild again
 }
-export const GOLDEN = { value: 5, every: [70, 130], max: 2 } // s between golden pieces, most at once
+export const GOLDEN = { value: 5, every: [70, 130], max: 2, guarded: 300, guardedValue: 3 } // s between golden pieces, most at once
 
 // --- Team Lift ---------------------------------------------------------------------------
 export const TREAT = {
@@ -92,9 +89,9 @@ export const TREAT = {
 // --- Shop --------------------------------------------------------------------------------
 // Everything costs Cookies. cost[i] = price of level i + 1.
 export const UPGRADES = {
-  strength: { name: 'Ant Strength', text: 'Every ant lifts 1 kg more', step: 1, cost: [2000, 900000, 1500000, 2500000, 4000000] },
-  speed: { name: 'Colony Speed', text: 'You and your ants move 4% faster', step: 0.04, cost: [250, 5000, 50000, 400000, 1500000] },
-  loads: { name: 'Extra Load', text: 'Send one more team of ants home at once', step: 1, cost: [4000, 350000] },
+  strength: { name: 'Ant Strength', text: 'Every ant lifts 1 kg more', step: 1, cost: [2500, 60000, 600000, 5000000, 25000000] },
+  speed: { name: 'Colony Speed', text: 'You and your ants move 4% faster', step: 0.04, cost: [250, 8000, 90000, 900000, 6000000] },
+  loads: { name: 'Extra Load', text: 'Send one more team of ants home at once', step: 1, cost: [6000, 450000] },
 }
 
 // Looks only, never lifting power. price 0 = everyone has it; src = the only way to get it.
@@ -114,6 +111,9 @@ export const COSMETICS = {
       lagoon: { name: 'Lagoon', src: 'daily', color: '#17b8b0' },
       candy: { name: 'Candy Stripe', src: 'spin', color: '#ff5a6e', color2: '#fff2f0' },
       crystal: { name: 'Crystal', src: 'video', color: '#8ee9ff', shine: 1 },
+      aurora: { name: 'Aurora', src: 'weekly', color: '#3fe0a8', color2: '#8a5cff', shine: 1 },
+      copper: { name: 'Copper', src: 'weekly', color: '#d9793a', color2: '#ffe0b0' },
+      feast: { name: 'Feast Gold', src: 'feast', color: '#ffb300', color2: '#e2262e', shine: 1 },
     },
   },
   trail: {
@@ -127,6 +127,8 @@ export const COSMETICS = {
       leaves: { name: 'Leaves', src: 'daily', color: '#8fdc3c' },
       sprinkles: { name: 'Sprinkles', src: 'spin', color: '#ff9ad5' },
       firefly: { name: 'Fireflies', src: 'video', color: '#d8ff5a' },
+      hearts: { name: 'Hearts', src: 'weekly', color: '#ff5a8c' },
+      snowflakes: { name: 'Snowflakes', src: 'weekly', color: '#e8f8ff' },
     },
   },
   deco: {
@@ -156,30 +158,52 @@ export const COSMETICS = {
 export const DEFAULT_WEAR = { body: 'midnight', trail: 'none', deco: 'none', egg: 'plain' }
 
 // --- Quests: one at a time, in this order, then made by formula (rules.js) ---------------------
-// type: deliver (food, n) | ants (n owned) | level | buy | foods (n discovered) | treat | cookies | kg
+// type: deliver (food, n) | ants (n owned) | level | buy | foods (n discovered) | treat | cookies | kg | gate (link) |
+//       egg | team (ants equipped) | drink | foe (guard) | burrows | zone. pay = Cookies, units = worth so many unit()s.
+const way = (link) => ({ type: 'gate', link, n: 1, units: 1.2 })
+const beat = (foe) => ({ type: 'foe', foe, n: 1, units: 2 })
+const own = (n, units = 0.6) => ({ type: 'ants', n, units })
+const bring = (food, n, units = 1) => ({ type: 'deliver', food, n, units })
 export const QUESTS = [
   { type: 'deliver', food: 'crumb', n: 1, pay: 10 },
   { type: 'ants', n: 3, pay: 15 },
   { type: 'level', n: 2, pay: 20 },
-  { type: 'ants', n: 8, pay: 40 },
-  { type: 'deliver', food: 'acorn', n: 1, pay: 60 },
-  { type: 'buy', n: 1, pay: 100 },
-  { type: 'level', n: 5, pay: 150 },
-  { type: 'deliver', food: 'acorn', n: 5, pay: 200 },
-  { type: 'foods', n: 5, pay: 250 },
-  { type: 'treat', n: 1, pay: 300 },
-  { type: 'ants', n: 20, pay: 500 },
-  { type: 'deliver', food: 'berry', n: 4, pay: 1500 },
-  { type: 'level', n: 8, pay: 2500 },
-  { type: 'golden', n: 1, pay: 3000 },
-  { type: 'deliver', food: 'mushroom', n: 3, pay: 5000 },
-  { type: 'level', n: 10, pay: 8000 },
-  { type: 'foods', n: 7, pay: 12000 },
-  { type: 'deliver', food: 'donut', n: 3, pay: 20000 },
-  { type: 'ants', n: 50, pay: 30000 },
-  { type: 'level', n: 15, pay: 60000 },
-  { type: 'deliver', food: 'cheese', n: 1, pay: 120000 },
+  { type: 'ants', n: 8, pay: 20 },
+  { type: 'gate', link: 'fence', n: 1, pay: 60 },
+  { type: 'egg', n: 1, pay: 50 },
+  { type: 'team', n: 1, pay: 60 },
+  { type: 'level', n: 5, pay: 120 },
+  { type: 'drink', n: 1, pay: 120 },
+  { type: 'ants', n: 16, pay: 200 },
+  way('ramp'), { type: 'buy', n: 1, units: 0.5 }, own(24), beat('spider'), way('spiderdoor'),
+  { type: 'treat', n: 1, units: 1 }, bring('sandwich', 3), own(32), beat('wasp'), way('lane'), { type: 'golden', n: 1, units: 1 },
+  { type: 'burrows', n: 5, units: 1 }, own(52), way('hill'), beat('mole'), own(56), way('molegate'), bring('peach', 3), beat('frog'), beat('mantis'),
+  way('porchgate'), beat('scorpion'), bring('milkdrop', 2), way('reddoor'), beat('vacuum'), way('toys'), bring('cupcake', 3), beat('robot'), way('stairsdown'),
+  bring('coconut', 2), beat('centipede'), way('ladder'), beat('moth'), way('kitchendoor'), bring('bread', 3), beat('mouse'), way('fridgedoor'), beat('beetle'),
+  { type: 'deliver', food: 'feast', n: 1, units: 6 },
 ]
+
+// --- Small daily quests and the weekly line --------------------------------------------------------------
+export const TASKS = {
+  daily: 3,
+  units: 1.6, // what one daily quest pays
+  weekUnits: 8,
+  weekNeeds: { kg: 60, foe: 6, daily: 6 }, // kg = x the colony's power
+  prizes: [['trail', 'hearts'], ['body', 'copper'], ['trail', 'snowflakes'], ['body', 'aurora']], // one a week, again and again
+}
+// --- Away: Cookies only, by the server's clock ---------------------------------------------------------------
+export const AWAY = {
+  part: 0.12, // of the normal income of the furthest zone
+  hours: 8,
+  hoursLate: 12, // from this nest level on
+  lateLevel: 35,
+  most: 0.15, // of all Cookies ever earned
+  least: 0.1, // h: shorter absences are not worth a card
+  tripsPerHour: 95, // of the whole colony's power, for the income estimate
+  gift: 3, // days away for the welcome-back gift
+  giftItems: { sugar: 1, lucky: 1, shake: 1 },
+}
+export const SPARKLES = { count: 3, respawn: 50 } // ingredient spots in every zone
 
 // --- Daily reward and spin wheel ------------------------------------------------------------
 // `units` are multiplied by rules.js unit(level), so prizes keep their worth as the nest grows.
@@ -230,7 +254,13 @@ const log = (x, z, len, yaw) => ({ kind: 'log', x, z, len, yaw, r: 0 })
 export const AREAS = {
   garden: {
     id: 'garden',
-    name: 'The Garden',
+    n: 1,
+    name: 'Nest Yard',
+    foods: ZONE_FOODS.garden.ids,
+    trophyFood: ZONE_FOODS.garden.trophy,
+    trophy: { x: 47, z: 8 },
+    terraces: [], hazards: [], pads: [], winds: [],
+    look: { ground: 'lawn', wall: 'dirt', mood: 'day' }, music: 0,
     half: { x: 96, z: 66 }, // walkable half extents
     plotSize: 26,
     // yaw turns the plot so its nest corner and front face the middle (0 = front toward +Z)
@@ -245,7 +275,7 @@ export const AREAS = {
     nest: { x: 8.6, z: 8.2 }, // in plot space
     mound: { x: -1.5, z: -2 },
     middle: { x: 0, z: 12, r: 13 }, // the Team Lift clearing
-    gate: { x: 40, z: 66, to: null }, // closed until a second area exists
+    gate: { x: 40, z: 66 }, // the gap in the fence
     props: [
       { kind: 'trunk', x: -90, z: -60, r: 9 },
       { kind: 'trunk', x: 91, z: 58, r: 8 },
@@ -278,6 +308,10 @@ export const AREAS = {
       { id: 'pot', x: -40, z: 64, units: 10, hint: 'Behind the flower pot' },
     ],
   },
+  ...JOURNEY,
 }
+export const ZONES = Object.values(AREAS) // in the order of the journey
+// The ways out of a zone: { link, end: this side, other }.
+export const GATES = Object.fromEntries(ZONES.map((a) => [a.id, LINKS.flatMap((link) => [['a', 'b'], ['b', 'a']].filter(([k]) => link[k].zone === a.id).map(([k, o]) => ({ link, side: k, end: link[k], other: link[o] })))]))
 export const START_AREA = 'garden'
 export const ROOM_SIZE = 6

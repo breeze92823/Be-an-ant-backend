@@ -5,6 +5,7 @@ Colyseus 0.18 + MongoDB + TypeScript. Client: `../Be-an-ant`.
 - `npm start` (port 2567), `npm test`, `npm run build`. `LATENCY=150 npm start` delays messages. `npm run bots -- 4 30` adds players without a screen.
 - One room, `garden` (`src/rooms/GardenRoom.ts`), `ROOM_MAX_CLIENTS = 6`, one plot each. The deploy workflow reads that number and sends it as `roomSize`; never send `seatCap`.
 - `src/game/` is a **copy** of the client's `src/game/` (made by `npm run sync` there). Never edit it here. `sim.js` decides everything: food, lifting, deliveries, Cookies, XP, hatching, purchases, quests, rewards, speed and distance checks.
+- The sim holds several zones; it tells players only about the zone they are in (`tell`), and `movedByZone()` splits positions the same way. Saves are version 2; `readProfile` upgrades version 1.
 - The room only carries messages: `hello` -> `welcome`, `video` / `double` / `extra-spin` (ads) are handled here, everything else goes to the sim.
 
 ## Rules that must hold
