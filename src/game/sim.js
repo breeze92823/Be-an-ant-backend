@@ -5,11 +5,15 @@
 //   const sim = new Sim({ now: () => ms, rng, out: (to, type, msg) => {} })   // to = player id or '*'
 //   sim.join(id, { profile, name, look })   sim.handle(id, type, msg)   sim.tick()   sim.leave(id)
 //
+// Food goes home in one of two ways: a team of followers takes it alone (p.hauls, paid when the clock says they
+// have arrived), or the player carries it (p.loads, paid on the plot). rules.js liftPlan() says which.
+//
 // Client -> sim: pose, lift, drop, deliver, hatch, buy, wear, claim, spin, treat, secret, home, emote, look, sync, guide.
 // Sim -> client: welcome, me (the player's own save), no (refused), and the shared world: join, leave, info,
-// pos, food, gone, lift, drop, deliver, hatch, treat, secret, gift, emote, snap.
-import { AREAS, FOODS, FOOD_IDS, GOLDEN, MOVE, REACH, ROOM_SIZE, SPAWN_RULES, START_AREA, TREAT, VIDEO_ITEMS } from './data.js'
+// pos, food, gone, lift, haul, drop, deliver, hatch, treat, secret, gift, emote, snap.
+import { AREAS, FOODS, FOOD_IDS, GOLDEN, HAUL, MOVE, REACH, ROOM_SIZE, SPAWN_RULES, START_AREA, TREAT, VIDEO_ITEMS } from './data.js'
 import * as R from './rules.js'
+import { routeHome } from './route.js'
 
 const TAU = Math.PI * 2
 const fin = (v) => typeof v === 'number' && Number.isFinite(v)
@@ -52,7 +56,8 @@ export class Sim {
       id, name, look, account, plot,
       profile: R.readProfile(profile, t),
       x: 0, y: 0, z: 0, yaw: 0, s: 0, f: 0, t: 0, moved: false,
-      loads: [],
+      loads: [], // in the player's own hands (one at most)
+      hauls: [], // teams on their way: { load, points, length, at, speed, end }
       budget: 0, budgetAt: t, homeAt: 0, liftAt: 0,
       last: null, // the last delivery, for the double-delivery video
     }
@@ -83,14 +88,15 @@ export class Sim {
     const m = p.profile
     return {
       id: p.id, name: p.name, look: p.look, account: p.account, plot: p.plot,
-      level: m.level, xp: m.xp, ants: m.ants, wear: m.wear, str: R.strength(m), spd: R.speedBonus(m), maxLoads: R.maxLoads(m),
-      loads: p.loads.map((l) => ({ ...l })), at: [round(p.x), round(p.y), round(p.z), round(p.yaw)],
+      level: m.level, xp: m.xp, ants: m.ants, wear: m.wear, str: R.strength(m), spd: R.speedBonus(m),
+      loads: p.loads.map((l) => ({ ...l })), hauls: p.hauls.map((h) => this.haulInfo(h)), at: [round(p.x), round(p.y), round(p.z), round(p.yaw)],
     }
   }
 
   leave(id) {
     const p = this.players.get(id)
     if (!p) return null
+    this.finishHauls(p)
     this.dropAll(p)
     this.leaveTreat(p)
     this.players.delete(id)
@@ -128,7 +134,7 @@ export class Sim {
   }
 
   freeAnts(p) {
-    return 1 + p.profile.ants - p.loads.reduce((n, l) => n + l.ants, 0) - (this.treat?.team.get(p.id) ?? 0)
+    return 1 + p.profile.ants - p.loads.reduce((n, l) => n + l.ants, 0) - p.hauls.reduce((n, h) => n + h.load.ants, 0) - (this.treat?.team.get(p.id) ?? 0)
   }
 
   topSpeed(p) {
@@ -139,13 +145,43 @@ export class Sim {
     return Math.hypot(p.x - x, p.z - z) <= reach + REACH.serverSlack
   }
 
-  // Everything carried goes home: pays, quests, and tells the room.
+  // What the player carries is home.
   bringHome(p) {
     if (!p.loads.length || !R.onPlot(this.area, this.area.plots[p.plot], p.x, p.z, REACH.plotPad + 1)) return false
-    const t = this.now()
-    const m = p.profile
     const loads = p.loads
     p.loads = []
+    this.pay(p, loads)
+    return true
+  }
+
+  // --- Ant teams ---
+  haulInfo(h) {
+    return { load: { ...h.load }, points: h.points, length: h.length, at: h.at, speed: h.speed }
+  }
+  sendTeam(p, f, load) {
+    const t = this.now()
+    const { points, length } = routeHome(this.area, p.plot, f.x, f.z, R.moundRadius(p.profile.level))
+    const speed = R.haulSpeed(p.profile, this.knobs)
+    const h = { load, points, length: round(length), at: t, speed, end: t + (HAUL.gather + length / speed) * 1000 }
+    p.hauls.push(h)
+    this.out('*', 'haul', { id: p.id, ...this.haulInfo(h) })
+  }
+  // Pays the teams that have arrived.
+  tickHauls(p, t) {
+    if (!p.hauls.some((h) => t >= h.end)) return
+    const home = p.hauls.filter((h) => t >= h.end)
+    p.hauls = p.hauls.filter((h) => t < h.end)
+    for (const h of home) this.pay(p, [h.load], true)
+  }
+  // The player goes: what is on its way counts as delivered.
+  finishHauls(p) {
+    this.tickHauls(p, Infinity)
+  }
+
+  // Delivered food: Cookies, XP, quests, and tells the room. team = brought by a team, not by the player.
+  pay(p, loads, team = false) {
+    const t = this.now()
+    const m = p.profile
     let cookies = 0
     let levels = 0
     let xp = 0
@@ -162,10 +198,9 @@ export class Sim {
     }
     p.last = { cookies, at: t }
     const quests = R.settleQuests(m, t, this.knobs)
-    this.out('*', 'deliver', { id: p.id, loads, cookies, levels, level: m.level, xp: m.xp })
-    this.out(p.id, 'earned', { cookies, xp, levels, found, quests, double: R.worthDoubling(cookies, m.level) })
+    this.out('*', 'deliver', { id: p.id, loads, cookies, levels, level: m.level, xp: m.xp, team })
+    this.out(p.id, 'earned', { cookies, xp, levels, found, quests, double: R.worthDoubling(cookies, m.level), team, type: loads[0].type })
     this.me(p)
-    return true
   }
 
   // After a change that may finish a quest.
@@ -386,6 +421,7 @@ export class Sim {
   // --- Clock ------------------------------------------------------------------------------------
   tick() {
     const t = this.now()
+    for (const p of this.players.values()) this.tickHauls(p, t)
     for (let i = this.respawns.length - 1; i >= 0; i--) {
       if (t < this.respawns[i].at) continue
       const { type } = this.respawns.splice(i, 1)[0]
@@ -465,14 +501,14 @@ const HANDLERS = {
     if (!f || f.by) return this.no(p, 'lift', 'gone', { id: m.id })
     if (t - p.liftAt < 250) return this.no(p, 'lift', 'fast', { id: m.id })
     if (!this.near(p, f.x, f.z, REACH.lift + R.foodSize(f.type, f.kg))) return this.no(p, 'lift', 'far', { id: m.id })
-    if (p.loads.length >= R.maxLoads(p.profile)) return this.no(p, 'lift', 'hands', { id: m.id })
     const ants = R.antsFor(f.kg, R.strength(p.profile))
-    const free = this.freeAnts(p)
-    if (ants > free) return this.no(p, 'lift', 'heavy', { id: m.id, need: ants - free })
+    const plan = R.liftPlan(p.profile, { need: ants, free: this.freeAnts(p), carrying: p.loads.length > 0, busy: !!this.treat?.team.has(p.id), teams: p.hauls.length })
+    if (!plan.how) return this.no(p, 'lift', plan.why, { id: m.id, need: plan.need })
     p.liftAt = t
     f.by = p.id
     f.extra = false
     const load = { id: f.id, type: f.type, kg: f.kg, golden: f.golden, value: R.foodValue(f.type, f.kg, f.golden), ants }
+    if (plan.how === 'team') return this.sendTeam(p, f, load)
     p.loads.push(load)
     this.out('*', 'lift', { id: p.id, load, x: round(f.x), z: round(f.z) })
   },

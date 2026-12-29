@@ -11,7 +11,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function bot(n: number) {
   const room = await new Client(url).joinOrCreate("garden", { name: `Bot ${n}`, look: JSON.stringify({ local: n }) });
-  const log = { delivered: 0, refused: 0, snaps: 0, hatched: 0, gap: 0, lag: 0 };
+  const log = { delivered: 0, teams: 0, refused: 0, snaps: 0, hatched: 0, gap: 0, lag: 0 };
   let me: any = null;
   let plot: any = null;
   const at = { x: 0, z: 0 };
@@ -33,9 +33,12 @@ async function bot(n: number) {
     else if (type === "lift") {
       foods.delete(m.load.id);
       if (m.id === id) loads++;
+    } else if (type === "haul") {
+      foods.delete(m.load.id);
+      if (m.id === id) log.teams++;
     } else if (type === "drop") foods.set(m.food.id, m.food);
     else if (type === "deliver" && m.id === id) {
-      loads = 0;
+      if (!m.team) loads = 0;
       log.delivered++;
     } else if (type === "hatch" && m.id === id) log.hatched++;
     else if (type === "no") log.refused++;

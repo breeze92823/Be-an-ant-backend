@@ -1,7 +1,7 @@
 // The rules of the game as pure functions over plain objects. No Three.js, no DOM, no clock of its own
 // (callers pass `now` in ms and `rng`). sim.js runs a room with these; the server runs the same files.
 import {
-  COLONY, COSMETICS, DAILY, DEFAULT_WEAR, DOUBLE_DELIVERY_MIN_UNITS, FOOD_IDS, FOODS, GOLDEN, MOVE, QUESTS, SPIN, TREAT, UPGRADES, VIDEO_ITEMS,
+  COLONY, COSMETICS, DAILY, DEFAULT_WEAR, DOUBLE_DELIVERY_MIN_UNITS, FOOD_IDS, FOODS, GOLDEN, HAUL, MOVE, QUESTS, SPIN, TREAT, UPGRADES, VIDEO_ITEMS,
 } from './data.js'
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
@@ -16,7 +16,23 @@ export const antLimit = (level) => COLONY.antsPerLevel * level
 export const antCost = (ants) => (ants < 2 ? COLONY.antCostBase : Math.round(COLONY.antCostBase * COLONY.antCostGrowth ** (ants - 1)))
 export const strength = (p) => COLONY.baseStrength + p.up.strength * UPGRADES.strength.step
 export const power = (p) => strength(p) * (1 + p.ants)
-export const maxLoads = (p) => 1 + p.up.loads
+// Teams of followers that may be on their way home at once. The player can carry one piece on top of that.
+export const maxTeams = (p) => 1 + p.up.loads
+// m/s of a team carrying food home, fixed when it sets off.
+export const haulSpeed = (p, knobs) => HAUL.speed * speedBonus(p) * (knobs?.moveSpeed ?? 1)
+// Radius of the mound on the plot, which is where teams arrive.
+export const moundRadius = (level) => 2.3 + 6.3 * ((clamp(level, 1, COLONY.maxLevel) - 1) / (COLONY.maxLevel - 1)) ** 0.62
+// Who takes a piece that needs `need` ants: { how: 'team' } = followers alone, { how: 'self' } = the player with the
+// followers' help, or { why, need } = nobody. free = lifters with nothing to do, the player included;
+// carrying = the player has a load; busy = the player is tied up in another way (Team Lift); teams = teams out.
+export function liftPlan(p, { need, free, carrying, busy, teams }) {
+  const followers = free - (carrying || busy ? 0 : 1)
+  if (teams < maxTeams(p) && need <= followers) return { how: 'team' }
+  if (need > 1 + p.ants) return { why: 'heavy', need: need - 1 - p.ants }
+  if (carrying) return { why: 'hands' }
+  if (busy || need > free) return { why: 'busy' }
+  return { how: 'self' }
+}
 export const speedBonus = (p) => 1 + p.up.speed * UPGRADES.speed.step
 // Whole ants per load: a 4 kg crumb takes one 5 kg ant.
 export const antsFor = (kg, perAnt) => Math.max(1, Math.ceil(kg / perAnt - 1e-9))

@@ -33,6 +33,12 @@ export const REACH = {
   serverSlack: 4, // extra the server grants for lag
 }
 
+// --- Ant teams: food the followers can lift without the player goes home by itself ------
+export const HAUL = {
+  speed: 10, // m/s, before Colony Speed; slower than the player runs
+  gather: 0.7, // s from the lift until the team sets off
+}
+
 // --- Food -----------------------------------------------------------------------------
 // kg [min, max], rate = Cookies per kg, size = radius in m at the middle weight, count = how many the
 // garden holds, respawn = s until a carried-off one is replaced, mid = where it lands (0 = along the
@@ -88,7 +94,7 @@ export const TREAT = {
 export const UPGRADES = {
   strength: { name: 'Ant Strength', text: 'Every ant lifts 1 kg more', step: 1, cost: [2000, 900000, 1500000, 2500000, 4000000] },
   speed: { name: 'Colony Speed', text: 'You and your ants move 4% faster', step: 0.04, cost: [250, 5000, 50000, 400000, 1500000] },
-  loads: { name: 'Extra Load', text: 'Carry one more thing at once', step: 1, cost: [4000, 350000] },
+  loads: { name: 'Extra Load', text: 'Send one more team of ants home at once', step: 1, cost: [4000, 350000] },
 }
 
 // Looks only, never lifting power. price 0 = everyone has it; src = the only way to get it.

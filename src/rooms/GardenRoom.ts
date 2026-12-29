@@ -137,11 +137,13 @@ export class GardenRoom extends Room<{ state: GardenState }> {
     else this.gone.add(client.sessionId);
   }
 
-  // Takes a player out (their loads fall to the ground) and stores their progress.
+  // Takes a player out (teams on their way are paid, what the player carries falls to the ground) and stores their progress.
   private async vacate(id: string) {
     const seat = this.seats.get(id);
     if (!seat) return;
-    const profile = this.sim.players.get(id)?.profile;
+    const player = this.sim.players.get(id);
+    const profile = player?.profile;
+    if (player) this.sim.finishHauls(player); // before the last report to Bloxity
     bloxity.left(this, id);
     (seat.saver as any).read = () => ({ profile, name: seat.who.name });
     this.sim.leave(id);

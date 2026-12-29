@@ -103,7 +103,8 @@ describe("Bloxity", () => {
       const f = [...room.sim.foods.values()].find((x: any) => !x.by && x.type === "crumb" && x.kg <= 5) as any;
       t.place(f.x, f.z);
       t.send("lift", { id: f.id });
-      await t.until(() => t.body.loads.length);
+      await t.until(() => t.body.loads.length || t.body.hauls.length);
+      for (const h of t.body.hauls) h.end = 0; // a team of ants took it: let it arrive now
       const home = room.sim.homeSpot(t.body.plot);
       t.place(home.x, home.z);
       t.send("deliver");

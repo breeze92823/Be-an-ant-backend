@@ -130,7 +130,7 @@ describe("garden room", () => {
     again.onMessage("*", (type: any, m: any) => type === "welcome" && (hello = m));
     await a.until(() => hello);
     assert.deepStrictEqual([hello.me.cookies, hello.again, hello.id], [41, 1, a.id]);
-    const f = [...room.sim.foods.values()].find((x: any) => x.kg === 4.6) as any;
+    const f = [...room.sim.foods.values()].find((x: any) => !x.by && x.type === "crumb" && x.kg <= 5) as any;
     a.place(f.x, f.z);
     again.send("lift", { id: f.id });
     await a.until(() => a.body.loads.length);
@@ -138,6 +138,31 @@ describe("garden room", () => {
     await sleep(60);
     assert.strictEqual(room.sim.foods.get(f.id).by, null);
     assert.strictEqual((__memory.get("dev_blip") as any).profile.cookies, 41);
+  });
+
+  it("keeps a team walking through a dropped connection and pays it when the player leaves", async () => {
+    __memory.set("dev_team", { _id: "dev_team", ...rich() } as any);
+    const room = await create();
+    const a = await enter(room, { token: "dev:team" });
+    const b = await enter(room, {});
+    const f = [...room.sim.foods.values()].find((x: any) => !x.by && x.kg <= 60) as any;
+    a.place(f.x, f.z);
+    a.send("lift", { id: f.id });
+    await b.until(() => b.of("haul").length);
+    assert.strictEqual(b.of("haul")[0].id, a.id);
+    const token = a.room.reconnectionToken;
+    a.room.reconnection.enabled = false;
+    a.room.connection.close(4010);
+    await sleep(60);
+    const again = await (await garden()).sdk.reconnect(token);
+    let hello: any = null;
+    again.onMessage("*", (type: any, m: any) => type === "welcome" && (hello = m));
+    await a.until(() => hello);
+    assert.strictEqual(hello.players.find((p: any) => p.id === a.id).hauls.length, 1);
+    await again.leave();
+    await sleep(60);
+    const saved = (__memory.get("dev_team") as any).profile;
+    assert.ok(saved.cookies > 50000 && saved.stats.delivered === 6, "paid and stored");
   });
 
   it("never lets a failed load overwrite a save, and retries failed writes", async () => {
